@@ -11,14 +11,14 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyProduct("Dusk")]
 [assembly: System.Reflection.AssemblyCompany("Rida Abouhayan")]
 [assembly: System.Reflection.AssemblyDescription("Afsluiten, slaapstand en sluimerstand met je toetsenbord")]
-[assembly: System.Reflection.AssemblyVersion("1.6.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.6.2.0")]
+[assembly: System.Reflection.AssemblyVersion("1.6.3.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.6.3.0")]
 
 namespace Dusk
 {
     static class Program
     {
-        public const string Version = "1.6.2";
+        public const string Version = "1.6.3";
         public const string RepoUrl = "https://github.com/ridaabouhayan-hue/dusk";
         public static bool SelfTest;
 
@@ -49,6 +49,8 @@ namespace Dusk
                 Settings.Load();
                 Usage.Count("gestart");
                 Log.Info("Start Dusk " + Version + " op " + Environment.OSVersion + (startup ? " (met Windows)" : ""));
+                AppDomain.CurrentDomain.ProcessExit += delegate { Log.Info("Dusk afgesloten (code " + Environment.ExitCode + ")"); };
+                Application.ApplicationExit += delegate { Log.Info("Dusk: einde van de app"); };
                 App app = new App(startup);
                 if (action >= 0) app.Flyout.StartNow((PowerAction)action);
                 Application.Run(app);

@@ -251,6 +251,7 @@ namespace Dusk
         static IntPtr HookCallback(int code, IntPtr wParam, IntPtr lParam)
         {
             if (code >= 0)
+            try
             {
                 int msg = wParam.ToInt32();
                 bool down = msg == W.WM_KEYDOWN || msg == W.WM_SYSKEYDOWN;
@@ -266,6 +267,7 @@ namespace Dusk
                 if (down && vk == 'L' && win)
                     W.PostMessage(window, W.WM_HOTKEY, new IntPtr(HotkeyId), IntPtr.Zero);   // snel terug, afhandelen in het venster
             }
+            catch { }   // een fout in de haak mag Dusk nooit laten stoppen
             return W.CallNextHookEx(hook, code, wParam, lParam);
         }
 
@@ -279,8 +281,9 @@ namespace Dusk
         public static void Pressed()
         {
             Log.Info("Vergrendeltoets: Dusk openen");
+            try { if (pressed != null) pressed(); }
+            catch (Exception e) { Log.Error("Vergrendeltoets openen", e); }
             Usage.Count("vergrendeltoets");
-            if (pressed != null) pressed();
         }
 
         // ---------------------------------------------------------------- register

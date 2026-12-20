@@ -123,7 +123,7 @@ namespace Dusk
                         psi.UseShellExecute = true;
                         System.Diagnostics.Process.Start(psi);
                         Log.Info("Bijwerken naar " + info.Version);
-                        Quit();   // de installer vervangt het programma en start het daarna weer
+                        Quit("bijwerken");   // de installer vervangt het programma en start het daarna weer
                     }
                     catch (Exception ex)
                     {
@@ -226,7 +226,7 @@ namespace Dusk
         public void QuitAsk(IWin32Window owner)
         {
             if (Scheduler.Active && MessageBox.Show(owner, Lang.T("quit.timer"), "Dusk", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            Quit();
+            Quit("kruisje in het venster");
         }
 
         public void SettingsChanged()
@@ -268,8 +268,11 @@ namespace Dusk
 
         public bool Quitting;
 
-        public void Quit()
+        public void Quit() { Quit("onbekend"); }
+
+        public void Quit(string why)
         {
+            Log.Info("Dusk stopt: " + why);
             Quitting = true;
             updateTimer.Stop();
             Scheduler.Cancel();

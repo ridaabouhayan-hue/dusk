@@ -55,7 +55,7 @@ namespace Dusk
                 menu.Items.Add(Lang.F("tray.update", app.PendingUpdate.Version), null, delegate { app.OpenSettings(SettingsForm.UpdatePage); });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(Lang.T("tray.settings"), null, delegate { app.OpenSettings(); });
-            menu.Items.Add(Lang.T("tray.exit"), null, delegate { app.Quit(); });
+            menu.Items.Add(Lang.T("tray.exit"), null, delegate { app.Quit("Dusk stoppen in het taakbalkmenu"); });
             foreach (ToolStripItem it in menu.Items) { it.ForeColor = p.T1; it.Padding = new Padding(4, 3, 12, 3); }
         }
 
