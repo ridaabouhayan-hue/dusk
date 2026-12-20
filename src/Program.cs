@@ -187,7 +187,7 @@ namespace Dusk
                 using (Graphics g = Graphics.FromImage(b))
                 {
                     g.SmoothingMode = SmoothingMode.AntiAlias;
-                    Ui.Logo(g, new RectangleF(0, 0, 512, 512), Color.FromArgb(224, 231, 255), 4.5f * 512 / 48f, 1f, Color.Empty);
+                    Ui.Logo(g, new RectangleF(0, 0, 512, 512), Color.FromArgb(224, 231, 255), 4.5f, 1f, Color.Empty);
                 }
                 return b;
             });
