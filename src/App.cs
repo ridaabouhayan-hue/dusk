@@ -171,7 +171,7 @@ namespace Dusk
             // Eén druk kan twee seintjes geven (bijvoorbeeld Logi Options+ en Windows + L): de tweede negeren
             if ((DateTime.UtcNow - lastToggle).TotalMilliseconds < 350) return;
             lastToggle = DateTime.UtcNow;
-            if (Flyout.Visible && Form.ActiveForm == Flyout) Flyout.HideFlyout();
+            if (Flyout.OnScreen && Form.ActiveForm == Flyout) Flyout.HideFlyout();
             // net verborgen omdat je op het icoon klikte: dan niet meteen weer openen
             else if ((DateTime.UtcNow - Flyout.LastAutoHide).TotalMilliseconds < 400) return;
             else { Flyout.ShowFlyout(true, origin); Usage.Count("geopend." + origin.ToString().ToLowerInvariant()); }
@@ -223,10 +223,20 @@ namespace Dusk
         }
 
         // Het kruisje in het venster: Dusk helemaal stoppen (bij een lopende timer eerst vragen)
-        public void QuitAsk(IWin32Window owner)
+        // Wat er misgaat als Dusk nu stopt (of null als er niets is om voor te waarschuwen)
+        public string QuitWarning()
         {
-            if (Scheduler.Active && MessageBox.Show(owner, Lang.T("quit.timer"), "Dusk", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            Quit("kruisje in het venster");
+            if (LockKey.Active) return Lang.T("quit.lockkey");
+            if (Scheduler.Active) return Lang.T("quit.timer");
+            return null;
+        }
+
+        // Vanuit het taakbalkmenu: daar is het venster niet in beeld, dus een gewone vraag
+        public void QuitFromTray()
+        {
+            string why = QuitWarning();
+            if (why != null && MessageBox.Show(why.Replace(Lang.T("quit.again"), "").Trim() + "\n\n" + Lang.T("quit.ask"), "Dusk", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            Quit("Dusk stoppen in het taakbalkmenu");
         }
 
         public void SettingsChanged()

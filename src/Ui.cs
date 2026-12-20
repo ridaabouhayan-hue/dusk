@@ -75,7 +75,6 @@ namespace Dusk
         // 2. Daaruit halen we per pixel hoeveel "letter" erin zit, zonder de gekleurde randjes van ClearType
         //    (grijs gladmaken, zoals de apps van Windows 11 zelf doen).
         // 3. Dat plaatje kleuren we in de tekstkleur en leggen we op het venster.
-        public static Color Back = Color.FromArgb(32, 32, 34);   // ongeveer de kleur onder de tekst
 
         // Op schermen met hoge resolutie (4K, schaal 150% en hoger) zetten we de letters eerst drie keer
         // zo groot en schalen ze daarna terug. Dan zijn ook de bovenkant en onderkant van rondingen glad
@@ -83,7 +82,6 @@ namespace Dusk
         public static int Super = 1;
         public static void SetScale(float s) { Super = s >= 1.4f ? 3 : 1; }
 
-        public static double Luma(Color c) { return (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0; }
 
         const TextFormatFlags Base = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
 

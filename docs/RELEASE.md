@@ -1,15 +1,17 @@
-Dusk 1.7.0
+Dusk 1.8.0
 
-**Laten zien in plaats van uitleggen**
-- De uitlegzinnen onder de tijd zijn weg. Kies je een tijd, dan staat de eindtijd met een klokje in het veld zelf, bijvoorbeeld 30 min met 17:53 erachter.
-- Bij Tijd kiezen zie je in een klein vlakje hoe lang het nog duurt (bij Om) of hoe laat het gebeurt (bij Over).
-- Bij het aftellen staat Esc op Annuleren en Enter op Nu doen, in plaats van een zin.
-- Er staat alleen nog tekst als er echt iets te melden is, zoals een fout of een andere gebruiker die nog is aangemeld.
+**Vloeiender**
+- Het venster schuift zacht in en uit, net als het Windows-menu bij de klok. Bij de taakbalk komt het van onder, in het midden van boven.
+- Wisselen tussen kiezen, aftellen en de timer gaat met een korte overvloeiing in plaats van een sprong.
+- Staan animaties in Windows uit (Instellingen > Toegankelijkheid > Visuele effecten), dan doet Dusk ook geen bewegingen.
 
-**Rustiger ontwerp**
-- Het tandwiel rechtsboven heeft geen eigen vakje meer, net als het streepje en het kruisje.
-- De cijfers 1 tot 4 zijn rustige grijze vlakjes zonder rand.
-- De + bij de vaste tijden heeft een stippellijn: hier voeg je iets toe.
-- Als er een timer loopt, zie je bovenaan groot wat er gaat gebeuren, met de tijd in de ring, net als bij het aftellen.
+**Veiliger**
+- Het kruisje stopt Dusk niet meer zomaar als er iets op het spel staat. Loopt er een timer, of heeft Dusk Windows + L overgenomen, dan wordt het kruisje rood en zie je wat er gebeurt. Nog een keer klikken (binnen 3 seconden) stopt Dusk.
+- Met "Vergrendeltoets (Windows + L) opent Dusk" aan, vergrendelt Dusk zelf als je pc in slaapstand of sluimerstand gaat, en na de tijd van je schermbeveiliging als die op "aanmeldingsscherm weergeven" staat. Kijk je een film of presenteer je, dan niet.
+- Loopt Dusk ooit vast of crasht hij, dan start Windows hem vanzelf weer op.
+
+**Netter**
+- Terwijl Windows om toestemming vraagt voor de vergrendeltoets, blijft Dusk gewoon werken.
+- Oude teksten en stukjes code die niet meer gebruikt werden zijn weg.
 
 **Bijwerken:** Instellingen > Bijwerken > Nu bijwerken.

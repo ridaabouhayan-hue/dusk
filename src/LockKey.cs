@@ -54,28 +54,40 @@ namespace Dusk
             }
         }
 
-        // Zet aan. Geeft false als het niet lukt (LastError zegt waarom).
-        public static bool Enable()
+        // Aanzetten of uitzetten zonder dat Dusk vastzit terwijl Windows om toestemming vraagt.
+        // Het wachten gebeurt apart; het resultaat komt terug in het venster (ui).
+        public static bool Busy { get; private set; }
+
+        public static void SetAsync(bool on, Control ui, Action<bool> done)
         {
+            if (Busy) return;
+            if (Program.SelfTest || (on && Active)) { if (on) Active = true; else StopListening(); done(true); return; }
+            Busy = true;
             LastError = null;
-            if (Active) return true;
-            if (Program.SelfTest) { Active = true; return true; }
-            try
+            System.Threading.Thread t = new System.Threading.Thread(delegate ()
             {
-                if (!IsDisabledByPolicy())
+                bool ok;
+                try
                 {
-                    if (!SetPolicy(true)) return false;
-                    Mark(true);
+                    if (on) ok = IsDisabledByPolicy() || (SetPolicy(true) && Mark(true));
+                    else ok = !Owned() || (SetPolicy(false) && Mark(false));
                 }
-            }
-            catch (Exception e)
-            {
-                Log.Error("Vergrendeltoets aanzetten", e);
-                LastError = "set.lockkey.fail";
-                return false;
-            }
-            Listen();
-            return true;
+                catch (Exception e) { Log.Error(on ? "Vergrendeltoets aanzetten" : "Vergrendeltoets terugzetten", e); LastError = "set.lockkey.fail"; ok = false; }
+                bool result = ok;
+                try
+                {
+                    ui.BeginInvoke((Action)delegate
+                    {
+                        Busy = false;
+                        if (result) { if (on) Listen(); else { StopListening(); Log.Info("Vergrendeltoets opent Dusk uit"); } }
+                        done(result);
+                    });
+                }
+                catch { Busy = false; }
+            });
+            t.SetApartmentState(System.Threading.ApartmentState.STA);   // nodig om Windows om toestemming te laten vragen
+            t.IsBackground = true;
+            t.Start();
         }
 
         static void Listen()
@@ -86,7 +98,92 @@ namespace Dusk
             if (!viaHotkey) Log.Info("Sneltoets Windows + L niet vrij (" + Marshal.GetLastWin32Error() + "), nu met haak");
             if (!viaHotkey) InstallHook();
             Active = true;
+            StartGuard();
             Log.Info("Vergrendeltoets opent Dusk aan (" + (viaHotkey ? "sneltoets" : "haak") + ")");
+        }
+
+        // ---------------------------------------------------------------- vanzelf op slot
+        // Met Windows + L uit, vergrendelt Windows misschien ook niet meer vanzelf. Dusk doet het dan zelf:
+        // bij slaapstand of sluimerstand, en na de tijd die je in Windows hebt ingesteld bij de schermbeveiliging
+        // ("Bij hervatten aanmeldingsscherm weergeven") of die je beheerder heeft ingesteld. Al op slot is geen probleem.
+        static System.Windows.Forms.Timer idleTimer;
+        static bool lockedThisIdle;
+        static bool powerHooked;
+
+        static void StartGuard()
+        {
+            if (Program.SelfTest) return;
+            if (!powerHooked)
+            {
+                SystemEvents.PowerModeChanged += OnPowerMode;
+                powerHooked = true;
+            }
+            if (idleTimer == null)
+            {
+                idleTimer = new System.Windows.Forms.Timer();
+                idleTimer.Interval = 5000;
+                idleTimer.Tick += delegate { CheckIdle(); };
+            }
+            idleTimer.Start();
+        }
+
+        static void StopGuard()
+        {
+            if (idleTimer != null) idleTimer.Stop();
+            if (powerHooked) { SystemEvents.PowerModeChanged -= OnPowerMode; powerHooked = false; }
+        }
+
+        static void OnPowerMode(object sender, PowerModeChangedEventArgs e)
+        {
+            if (e.Mode == PowerModes.Suspend && Active) LockNow("slaapstand");
+        }
+
+        static void CheckIdle()
+        {
+            if (!Active) return;
+            int limit = IdleLockSeconds();
+            if (limit <= 0) return;
+            W.LASTINPUTINFO li = new W.LASTINPUTINFO();
+            li.cbSize = Marshal.SizeOf(typeof(W.LASTINPUTINFO));
+            if (!W.GetLastInputInfo(ref li)) return;
+            long idle = ((long)(uint)Environment.TickCount - li.dwTime + 0x100000000L) % 0x100000000L / 1000;
+            if (idle < limit) { lockedThisIdle = false; return; }
+            if (lockedThisIdle) return;
+            // Kijk je een film of presenteer je (een programma houdt het scherm aan)? Dan doet Windows het ook niet
+            uint state;
+            if (W.CallNtPowerInformation(16 /* SystemExecutionState */, IntPtr.Zero, 0, out state, 4) == 0 && (state & 0x2 /* ES_DISPLAY_REQUIRED */) != 0) return;
+            lockedThisIdle = true;
+            LockNow("niets gedaan sinds " + idle + " seconden");
+        }
+
+        // Na hoeveel seconden Windows vanzelf zou vergrendelen (0 = nooit)
+        public static int IdleLockSeconds()
+        {
+            int best = 0;
+            try
+            {
+                foreach (string path in new[] { @"Software\Policies\Microsoft\Windows\Control Panel\Desktop", @"Control Panel\Desktop" })
+                    using (RegistryKey k = Registry.CurrentUser.OpenSubKey(path))
+                    {
+                        if (k == null) continue;
+                        string active = k.GetValue("ScreenSaveActive") as string, secure = k.GetValue("ScreenSaverIsSecure") as string, time = k.GetValue("ScreenSaveTimeOut") as string;
+                        int t;
+                        if (active == "1" && secure == "1" && int.TryParse(time, out t) && t > 0) { best = t; break; }
+                    }
+                using (RegistryKey k = Registry.LocalMachine.OpenSubKey(PolicyKey))
+                {
+                    object v = k != null ? k.GetValue("InactivityTimeoutSecs") : null;
+                    if (v is int && (int)v > 0 && (best == 0 || (int)v < best)) best = (int)v;
+                }
+            }
+            catch { }
+            return best;
+        }
+
+        static void LockNow(string why)
+        {
+            Log.Info("Vergrendeltoets: zelf vergrendeld (" + why + ")");
+            try { Lock(); } catch (Exception e) { Log.Error("Zelf vergrendelen", e); }
         }
 
         // Stoppen met luisteren (bij afsluiten van Dusk). De Windows-instelling blijft staan.
@@ -95,23 +192,8 @@ namespace Dusk
             if (viaHotkey && window != IntPtr.Zero) W.UnregisterHotKey(window, HotkeyId);
             viaHotkey = false;
             RemoveHook();
+            StopGuard();
             Active = false;
-        }
-
-        // Zet uit en geeft Windows + L terug aan Windows. False als je de toestemming weigerde.
-        public static bool Disable()
-        {
-            LastError = null;
-            if (Program.SelfTest) { StopListening(); return true; }
-            if (Owned())
-            {
-                try { if (!SetPolicy(false)) return false; }
-                catch (Exception e) { Log.Error("Vergrendeltoets terugzetten", e); LastError = "set.lockkey.fail"; return false; }
-                Mark(false);
-            }
-            StopListening();
-            Log.Info("Vergrendeltoets opent Dusk uit");
-            return true;
         }
 
         // Schrijft de Windows-instelling: eerst gewoon proberen, anders met toestemming van Windows
@@ -137,9 +219,8 @@ namespace Dusk
                 psi.WindowStyle = ProcessWindowStyle.Hidden;
                 using (Process p = Process.Start(psi))
                 {
-                    // Wachten op het antwoord, maar Dusk blijft ondertussen tekenen
-                    DateTime until = DateTime.UtcNow.AddMinutes(3);
-                    while (!p.HasExited && DateTime.UtcNow < until) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+                    // Wachten op het antwoord (dit draait apart, Dusk blijft gewoon werken)
+                    p.WaitForExit(180000);
                     if (!p.HasExited || p.ExitCode != 0) { LastError = "set.lockkey.fail"; Log.Info("Hulp gaf " + (p.HasExited ? p.ExitCode.ToString() : "geen antwoord")); return false; }
                 }
             }
@@ -305,7 +386,13 @@ namespace Dusk
             catch { return false; }
         }
 
-        static void Mark(bool on)
+        static bool Mark(bool on)
+        {
+            MarkCore(on);
+            return true;
+        }
+
+        static void MarkCore(bool on)
         {
             using (RegistryKey k = Registry.CurrentUser.CreateSubKey(MarkKey))
             {

@@ -12,6 +12,12 @@ namespace Dusk
         static string[] L(string nl, string en) { return new string[] { nl, en }; }
 
         public static readonly Version[] All = {
+            V("1.8.0", "20 december 2026",
+                L("Het venster schuift zacht in en uit, en wisselt vloeiend tussen kiezen, aftellen en timer", "The window slides in and out smoothly and fades between choosing, countdown and timer"),
+                L("Kruisje: loopt er een timer of heeft Dusk Windows + L, dan eerst een waarschuwing; nog een keer klikken stopt Dusk", "Close button: with a timer running or Windows + L taken over, a warning first; click again to quit"),
+                L("Met de vergrendeltoets aan vergrendelt Dusk zelf bij slaapstand en na de tijd van je schermbeveiliging", "With the lock key on, Dusk locks by itself on sleep and after your screen saver time"),
+                L("Loopt Dusk vast, dan start Windows hem vanzelf weer op", "If Dusk crashes, Windows starts it again"),
+                L("Toestemming vragen aan Windows laat Dusk niet meer haperen; oude teksten en code opgeruimd", "Asking Windows for permission no longer makes Dusk stutter; old texts and code cleaned up")),
             V("1.7.0", "20 december 2026",
                 L("Laten zien in plaats van uitleggen: geen uitlegzinnen meer, de eindtijd staat met een klokje in het veld", "Show, don't tell: no more explanation lines, the end time shows with a clock in the field"),
                 L("Tijd kiezen toont in een klein vlakje hoe lang het nog duurt of hoe laat het gebeurt", "Picking a time shows in a small pill how long it takes or when it happens"),

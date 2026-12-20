@@ -192,11 +192,11 @@ namespace Dusk
             Eq(2, u.Count, "gebruik: alleen geldige regels");
             Eq(3, u["actie.afsluiten"], "gebruik: teller");
             Eq(Usage.Serialize(u), Usage.Serialize(Usage.Parse(Usage.Serialize(u))), "gebruik heen en terug");
+            // laten zien in plaats van uitleggen: wat er naast de tijd staat
             DateTime now = new DateTime(2026, 11, 7, 17, 0, 0);
-            Eq("Na Enter: 10 seconden aftellen, dan afsluiten", Lang.Info(PowerAction.Shutdown, TimeChoice.Now, 10, now), "info aftellen");
-            Eq("Na Enter: meteen vergrendelen", Lang.Info(PowerAction.Lock, TimeChoice.Now, 0, now), "info meteen");
-            Eq("Afsluiten over 30 min, om 17:30", Lang.Info(PowerAction.Shutdown, TimeChoice.After(30), 10, now), "info timer");
-            Eq("Slaapstand om 23:30, over 6 uur 30 min", Lang.Info(PowerAction.Sleep, TimeChoice.At(23, 30), 10, now), "info tijdstip");
+            Eq(null, Flyout.Counterpart(TimeChoice.Now, now), "naast Nu staat niets");
+            Eq("17:30", Flyout.Counterpart(TimeChoice.After(30), now), "naast 30 min de eindtijd");
+            Eq("6 uur 30 min", Flyout.Counterpart(TimeChoice.At(23, 30), now), "naast om 23:30 de duur");
         }
 
         static void PowerFlags()

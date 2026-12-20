@@ -48,6 +48,119 @@ namespace Dusk
             Text = "Dusk";
             anim.Interval = 40;
             anim.Tick += delegate { if (Mode == View.Undo) UndoTick(); };
+            disarm.Interval = 3000;
+            disarm.Tick += delegate { disarm.Stop(); quitArmed = DateTime.MinValue; message = null; if (Visible) Render(); };
+            motion.Interval = 15;
+            motion.Tick += delegate { MotionTick(); };
+        }
+
+        // ---------------------------------------------------------------- bewegen
+        // Het venster schuift zacht in en uit (zoals het Windows-menu bij de klok) en wisselt
+        // vloeiend van stand (kiezen, aftellen, timer). Staan animaties in Windows uit, dan niet.
+        enum Motion { None, In, Out, Cross }
+        readonly Timer motion = new Timer();
+        Motion moveKind = Motion.None;
+        DateTime moveStart;
+        double moveMs;
+        float moveFrom;                       // waar de beweging begon (0 = weg, 1 = helemaal in beeld)
+        Bitmap frame, oldFrame;               // laatst getekende stand, en de vorige (voor het overvloeien)
+        Point framePos;
+        View lastMode;
+        bool hiding;
+        DateTime quitArmed = DateTime.MinValue;   // na een eerste klik op het kruisje
+        readonly Timer disarm = new Timer();
+
+        // In beeld en niet aan het verdwijnen
+        public bool OnScreen { get { return Visible && !hiding; } }
+
+        static bool AnimationsOn()
+        {
+            if (Program.SelfTest) return false;
+            bool on = true;
+            try { W.SystemParametersInfo(0x1042 /* SPI_GETCLIENTAREAANIMATION */, 0, ref on, 0); } catch { on = true; }
+            return on;
+        }
+
+        static double EaseOut(double t) { t = 1 - t; return 1 - t * t * t; }
+        static double EaseIn(double t) { return t * t; }
+
+        void StartMove(Motion kind, double ms) { StartMove(kind, ms, CurrentAmount()); }
+
+        void StartMove(Motion kind, double ms, float from)
+        {
+            if (!AnimationsOn()) { moveKind = Motion.None; return; }
+            moveFrom = from;
+            moveKind = kind;
+            moveStart = DateTime.UtcNow;
+            moveMs = ms;
+            motion.Start();
+        }
+
+        // Hoe ver het venster in beeld is (0 tot 1)
+        float CurrentAmount()
+        {
+            double t = moveMs > 0 ? Math.Min(1, (DateTime.UtcNow - moveStart).TotalMilliseconds / moveMs) : 1;
+            if (moveKind == Motion.In) return (float)(moveFrom + (1 - moveFrom) * EaseOut(t));
+            if (moveKind == Motion.Out) return (float)(moveFrom * (1 - EaseIn(t)));
+            return hiding ? 0f : 1f;
+        }
+
+        void MotionTick()
+        {
+            double t = moveMs > 0 ? (DateTime.UtcNow - moveStart).TotalMilliseconds / moveMs : 1;
+            if (t >= 1)
+            {
+                Motion done = moveKind;
+                moveKind = Motion.None;
+                motion.Stop();
+                if (oldFrame != null) { oldFrame.Dispose(); oldFrame = null; }
+                if (done == Motion.Out) { FinishHide(); return; }
+            }
+            Present();
+        }
+
+        // Laat de laatste stand zien, met de beweging die nu loopt
+        void Present()
+        {
+            if (frame == null || !IsHandleCreated) return;
+            float amount = 1f;
+            byte alpha = 255;
+            int dy = 0;
+            if (moveKind == Motion.In || moveKind == Motion.Out)
+            {
+                amount = CurrentAmount();
+                alpha = (byte)Math.Max(0, Math.Min(255, Math.Round(255 * amount)));
+                // bij de taakbalk komt het van onder, anders een klein stukje van boven
+                dy = (int)Math.Round((1 - amount) * 10 * s) * (anchorBottom ? 1 : -1);
+            }
+            if (moveKind == Motion.Cross && oldFrame != null && oldFrame.Size == frame.Size)
+            {
+                double t = Math.Min(1, (DateTime.UtcNow - moveStart).TotalMilliseconds / moveMs);
+                using (Bitmap mix = Mix(oldFrame, frame, (float)EaseOut(t)))
+                    PushLayered(mix, framePos, 255);
+                return;
+            }
+            PushLayered(frame, new Point(framePos.X, framePos.Y + dy), alpha);
+        }
+
+        // Twee standen in elkaar laten overlopen (beide met doorzichtige randen, dus per kanaal mengen)
+        public static Bitmap Mix(Bitmap a, Bitmap b, float t)
+        {
+            Bitmap r = new Bitmap(a.Width, a.Height, PixelFormat.Format32bppPArgb);
+            using (Graphics g = Graphics.FromImage(r))
+            {
+                g.CompositingMode = CompositingMode.SourceCopy;
+                g.DrawImageUnscaled(a, 0, 0);
+                g.CompositingMode = CompositingMode.SourceOver;
+                using (ImageAttributes ia = new ImageAttributes())
+                {
+                    ColorMatrix cm = new ColorMatrix();
+                    cm.Matrix33 = t;
+                    ia.SetColorMatrix(cm);
+                    g.DrawImage(b, new Rectangle(0, 0, b.Width, b.Height), 0, 0, b.Width, b.Height, GraphicsUnit.Pixel, ia);
+                }
+            }
+            return r;
         }
 
         protected override CreateParams CreateParams
@@ -100,10 +213,18 @@ namespace Dusk
         // ---------------------------------------------------------------- tonen en verbergen
         public void ShowFlyout(bool activate, Origin origin)
         {
+            bool fresh = !OnScreen;
             if (app.Scheduler.Active) Mode = View.Running;
-            else if (Mode != View.Undo) { if (!Visible) { Mode = View.Choose; ResetChoice(); } else if (Mode == View.Running) Mode = View.Choose; }
+            else if (Mode != View.Undo) { if (fresh) { Mode = View.Choose; ResetChoice(); } else if (Mode == View.Running) Mode = View.Choose; }
             passive = !activate;
-            if (!Visible) { lastOrigin = origin; Place(origin); }
+            if (fresh)
+            {
+                float from = Visible ? CurrentAmount() : 0f;   // was hij net aan het verdwijnen, dan vanaf daar terug
+                if (!Visible) { lastOrigin = origin; Place(origin); }
+                hiding = false;
+                lastMode = Mode;            // geen overvloeien bij het openen, wel inschuiven
+                StartMove(Motion.In, 170, from);
+            }
             Render();
             if (!Visible) Show();
             W.SetWindowPos(Handle, companionOf != IntPtr.Zero ? W.HWND_TOP : W.HWND_TOPMOST, 0, 0, 0, 0, W.SWP_NOMOVE | W.SWP_NOSIZE | (activate ? 0 : W.SWP_NOACTIVATE));
@@ -156,6 +277,17 @@ namespace Dusk
             if (Mode == View.Undo) { anim.Stop(); Mode = View.Choose; }
             if (Mode == View.Picker) Mode = View.Choose;
             passive = false; dragging = false;
+            if (!Visible || hiding) return;
+            if (!AnimationsOn()) { FinishHide(); return; }
+            hiding = true;
+            StartMove(Motion.Out, 120);
+        }
+
+        void FinishHide()
+        {
+            hiding = false;
+            moveKind = Motion.None;
+            motion.Stop();
             Hide();
         }
 
@@ -247,7 +379,6 @@ namespace Dusk
                         Ui.SetScale(s);
                         string mode = Settings.Current.Backdrop;
                         p.PaintBackdrop(gi, new Rectangle(0, 0, pw, ph), onScreen, mode);
-                        Ui.Back = p.TextBack(mode);
                         switch (Mode)
                         {
                             case View.Running: DrawRunning(gi, p); break;
@@ -286,9 +417,10 @@ namespace Dusk
             {
                 bx -= 32;
                 RectangleF b = R(bx, Pad + 4, 32, 32);
-                Color bg = hover == ids[i] ? (ids[i] == "quit" ? Color.FromArgb(196, 43, 28) : p.Sel) : Color.Transparent;
+                bool armedX = ids[i] == "quit" && (DateTime.UtcNow - quitArmed).TotalSeconds < 3;
+                Color bg = hover == ids[i] || armedX ? (ids[i] == "quit" ? Color.FromArgb(196, 43, 28) : p.Sel) : Color.Transparent;
                 Ui.Fill(g, b, S(8), bg);
-                Color ic = hover == "quit" && ids[i] == "quit" ? Color.White : p.T2;
+                Color ic = ids[i] == "quit" && (hover == "quit" || armedX) ? Color.White : p.T2;
                 float isz = ids[i] == "gear" ? 17 : 14;
                 Ui.Icon(g, icons[i], new RectangleF(b.X + (b.Width - S(isz)) / 2, b.Y + (b.Height - S(isz)) / 2, S(isz), S(isz)), ic, ids[i] == "gear" ? 1.6f : 1.8f);
                 Zone(b, ids[i]);
@@ -402,10 +534,12 @@ namespace Dusk
         }
 
         // Laat zien in plaats van uitleggen: "30 min · 17:48" of "om 23:30 · 6 uur 12 min"
-        static string Counterpart(TimeChoice t)
+        static string Counterpart(TimeChoice t) { return Counterpart(t, DateTime.Now); }
+
+        public static string Counterpart(TimeChoice t, DateTime now)
         {
             if (!t.Valid || t.IsNow) return null;
-            DateTime now = DateTime.Now, target = t.TargetFrom(now);
+            DateTime target = t.TargetFrom(now);
             if (t.IsClock) return TimeInput.Duration((int)Math.Round((target - now).TotalMinutes));
             return target.ToString("HH:mm");
         }
@@ -723,12 +857,29 @@ namespace Dusk
             }
             lastHeight = pr.Height;
             int m = (int)Math.Round(Margin_ * s);
-            using (Bitmap bmp = Draw(s, pr))
-                PushLayered(bmp, new Point(pr.X - m, pr.Y - m));
+            Bitmap bmp = Draw(s, pr);
+            bool modeChanged = Mode != lastMode;
+            lastMode = Mode;
+            if (modeChanged && Visible && !hiding && frame != null && moveKind == Motion.None && AnimationsOn())
+            {
+                if (oldFrame != null) oldFrame.Dispose();
+                oldFrame = frame;               // de vorige stand vloeit over in de nieuwe
+                frame = bmp;
+                framePos = new Point(pr.X - m, pr.Y - m);
+                StartMove(Motion.Cross, 140);
+                Present();
+                return;
+            }
+            if (frame != null && frame != oldFrame) frame.Dispose();
+            frame = bmp;
+            framePos = new Point(pr.X - m, pr.Y - m);
+            Present();
         }
         int lastHeight;
 
-        void PushLayered(Bitmap bmp, Point pos)
+        void PushLayered(Bitmap bmp, Point pos) { PushLayered(bmp, pos, 255); }
+
+        void PushLayered(Bitmap bmp, Point pos, byte alpha)
         {
             IntPtr screenDc = W.GetDC(IntPtr.Zero);
             IntPtr memDc = W.CreateCompatibleDC(screenDc);
@@ -740,7 +891,7 @@ namespace Dusk
                 W.SIZE size = new W.SIZE(bmp.Width, bmp.Height);
                 W.POINT src = new W.POINT(0, 0), dst = new W.POINT(pos.X, pos.Y);
                 W.BLENDFUNCTION bf = new W.BLENDFUNCTION();
-                bf.BlendOp = 0; bf.SourceConstantAlpha = 255; bf.AlphaFormat = 1;
+                bf.BlendOp = 0; bf.SourceConstantAlpha = alpha; bf.AlphaFormat = 1;
                 W.UpdateLayeredWindow(Handle, screenDc, ref dst, ref size, memDc, ref src, 0, ref bf, W.ULW_ALPHA);
             }
             finally
@@ -855,9 +1006,21 @@ namespace Dusk
         void ZoneClick(string id)
         {
             message = null;
+            bool armed = (DateTime.UtcNow - quitArmed).TotalSeconds < 3;
+            quitArmed = DateTime.MinValue;
             if (id == "gear") { app.OpenSettings(); return; }
             if (id == "min") { HideFlyout(); return; }          // naar de taakbalk, Dusk blijft klaarstaan
-            if (id == "quit") { app.QuitAsk(this); return; }    // Dusk helemaal stoppen
+            if (id == "quit")
+            {
+                // Loopt er een timer of heeft Dusk Windows + L: eerst laten zien wat er gebeurt, nog een keer klikken stopt
+                string why = app.QuitWarning();
+                if (why == null || armed) { app.Quit("kruisje in het venster"); return; }
+                quitArmed = DateTime.UtcNow;
+                message = why; messageIsError = true;
+                disarm.Stop(); disarm.Start();
+                Render();
+                return;
+            }
             switch (Mode)
             {
                 case View.Choose:

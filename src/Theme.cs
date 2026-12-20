@@ -103,14 +103,6 @@ namespace Dusk
             return (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0;
         }
 
-        // De kleur waar de tekst ongeveer op staat (nodig om halfdoorzichtige tekst te mengen)
-        public Color TextBack(string mode)
-        {
-            if (mode == "dusk") return Dark ? Color.FromArgb(25, 23, 36) : Color.FromArgb(246, 244, 250);
-            if (mode == "mica") return Dark ? Color.FromArgb(32, 32, 36) : Color.FromArgb(240, 240, 243);
-            return Solid;
-        }
-
         // ---------------------------------------------------------------- achtergrond van het venster
         // panel: het vlak in het venster; onScreen: waar dat vlak op het scherm staat (voor Mica)
         public void PaintBackdrop(Graphics g, Rectangle panel, Rectangle onScreen, string mode)

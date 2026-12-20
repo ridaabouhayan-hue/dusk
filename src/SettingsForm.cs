@@ -71,7 +71,6 @@ namespace Dusk
             hits.Clear();
             Rectangle all = new Rectangle(0, 0, (int)(LogicalW * s), (int)(LogicalH * s));
             p.PaintBackdrop(g, all, onScreen, Settings.Current.Backdrop);
-            Ui.Back = p.TextBack(Settings.Current.Backdrop);
 
             // links: logo en menu
             Ui.Logo(g, R(20, 18, 22, 22), p.Dark ? Color.FromArgb(224, 231, 255) : Color.FromArgb(55, 48, 163), 4.5f, 1f, Color.Empty);
@@ -475,21 +474,23 @@ namespace Dusk
             a = Card(g, p, x, y, w, Lang.T("set.lockkey"), lockKeyNote);
             Toggle(g, p, a, st.LockKey, "lockkey", delegate
             {
-                lockKeyNote = null;
-                if (!st.LockKey)
+                if (Dusk.LockKey.Busy) return;
+                bool want = !st.LockKey;
+                lockKeyNote = Lang.T("set.lockkey.wait");
+                Invalidate();
+                Dusk.LockKey.SetAsync(want, this, delegate(bool ok)
                 {
-                    if (Dusk.LockKey.Enable())
+                    if (ok)
                     {
-                        st.LockKey = true;
-                        st.Hidden.Remove(PowerAction.Lock);   // anders kun je nergens meer vergrendelen
-                        lockKeyNote = Lang.T("set.lockkey.on");
-                        Usage.Count("vergrendeltoets.aan");
+                        st.LockKey = want;
+                        if (want) st.Hidden.Remove(PowerAction.Lock);   // anders kun je nergens meer vergrendelen
+                        lockKeyNote = want ? Lang.T("set.lockkey.on") : null;
+                        Usage.Count(want ? "vergrendeltoets.aan" : "vergrendeltoets.uit");
                     }
                     else lockKeyNote = Lang.T(Dusk.LockKey.LastError ?? "set.lockkey.fail");
-                }
-                else if (Dusk.LockKey.Disable()) { st.LockKey = false; Usage.Count("vergrendeltoets.uit"); }
-                else lockKeyNote = Lang.T(Dusk.LockKey.LastError ?? "set.lockkey.fail");
-                app.SettingsChanged();
+                    app.SettingsChanged();
+                    if (!IsDisposed) Invalidate();
+                });
             });
             y += CardStep;
             a = Card(g, p, x, y, w, Lang.T("set.direct"), null);

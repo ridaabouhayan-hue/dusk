@@ -11,14 +11,14 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyProduct("Dusk")]
 [assembly: System.Reflection.AssemblyCompany("Rida Abouhayan")]
 [assembly: System.Reflection.AssemblyDescription("Afsluiten, slaapstand en sluimerstand met je toetsenbord")]
-[assembly: System.Reflection.AssemblyVersion("1.7.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.7.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.8.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.8.0.0")]
 
 namespace Dusk
 {
     static class Program
     {
-        public const string Version = "1.7.0";
+        public const string Version = "1.8.0";
         public const string RepoUrl = "https://github.com/ridaabouhayan-hue/dusk";
         public static bool SelfTest;
 
@@ -51,6 +51,8 @@ namespace Dusk
                 Log.Info("Start Dusk " + Version + " op " + Environment.OSVersion + (startup ? " (met Windows)" : ""));
                 AppDomain.CurrentDomain.ProcessExit += delegate { Log.Info("Dusk afgesloten (code " + Environment.ExitCode + ")"); };
                 Application.ApplicationExit += delegate { Log.Info("Dusk: einde van de app"); };
+                // Loopt Dusk ooit vast of crasht hij, dan start Windows hem vanzelf weer op (niet bij gewoon stoppen)
+                try { W.RegisterApplicationRestart("--opstarten", 4 | 8 /* niet bij updates of herstarten */); } catch { }
                 App app = new App(startup);
                 if (action >= 0) app.Flyout.StartNow((PowerAction)action);
                 Application.Run(app);
@@ -118,6 +120,15 @@ namespace Dusk
             Shot(dir, "10-waarschuwing", true, "mica", "lila", delegate { app.Scheduler.OnTick(); fl.TestSet(Flyout.View.Running, 0, TimeChoice.Now, null, false); return Compose(fl, at); });
             app.Scheduler.Cancel();
             Shot(dir, "11-vijf-tellen", true, "mica", "lila", delegate { fl.TestSet(Flyout.View.Undo, 3, TimeChoice.Now, null, false); return Compose(fl, at); });
+            Shot(dir, "11c-overvloeien", true, "mica", "lila", delegate
+            {
+                fl.TestSet(Flyout.View.Choose, 3, TimeChoice.Now, null, false);
+                using (Bitmap a = Compose(fl, at))
+                {
+                    fl.TestSet(Flyout.View.Undo, 3, TimeChoice.Now, null, false);
+                    using (Bitmap b = Compose(fl, at)) return Flyout.Mix(a, b, 0.5f);
+                }
+            });
             Shot(dir, "11b-aftellen-licht-150", false, "mica", "lila", delegate { fl.TestSet(Flyout.View.Undo, 0, TimeChoice.Now, null, false); return Compose(fl, at, 1.5f); });
 
             Shot(dir, "15-kiezen-150-procent", true, "mica", "lila", delegate { fl.TestSet(Flyout.View.Choose, 3, TimeChoice.Now, null, false); return Compose(fl, at, 1.5f); });
