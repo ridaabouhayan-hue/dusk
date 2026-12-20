@@ -1,8 +1,12 @@
-Dusk 1.5.2
+Dusk 1.6.0
 
-**Opgelost**
-- **Afsluiten en opnieuw opstarten blijven niet meer hangen** als er nog een andere gebruiker is aangemeld (bijvoorbeeld na Gebruiker wisselen). Windows vroeg dan "Iemand anders gebruikt deze pc nog" en wachtte. Dusk zegt het nu zelf, al voordat je op Enter drukt en tijdens het aftellen, met de naam van wie er nog is aangemeld. Na het aftellen wordt die gebruiker afgemeld en gaat de pc gewoon uit of opnieuw aan.
+**Nieuw**
+- **Vergrendeltoets (Windows + L) opent Dusk**: zet dit aan bij Instellingen > Sneltoets en timer. Dan opent de vergrendeltoets van je toetsenbord (en Windows + L) elke keer Dusk, zonder dat Logi Options+ ertussen hoeft te komen.
+  - Vergrendelen doe je dan in Dusk met de knop Vergrendelen. Die zet Dusk vanzelf aan in je menu.
+  - Zolang dit aan staat, zit Vergrendelen niet meer in het startmenu en bij Ctrl+Alt+Del.
+  - Zet je het uit, stop je Dusk of verwijder je Dusk, dan krijgt Windows de toets terug.
+- Eén druk op een toets die twee seintjes geeft (bijvoorbeeld Logi Options+ en Windows + L tegelijk), opent Dusk niet meer en sluit het meteen weer.
 
-Wil je ook niet wachten op je eigen programma's die nog willen opslaan, zet dan Instellingen > Algemeen > Geforceerd afsluiten aan.
+**Tip:** heb je in Logi Options+ de vergrendeltoets omgezet naar de sneltoets van Dusk, zet die dan terug naar de standaard. Dat is niet meer nodig.
 
 **Bijwerken:** Instellingen > Bijwerken > Nu bijwerken.

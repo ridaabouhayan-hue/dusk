@@ -39,6 +39,8 @@ namespace Dusk
             msgWindow = new MessageWindow(this);
             Power.MessageHandle = msgWindow.Handle;
             RegisterHotkey(!startup);
+            try { W.WTSRegisterSessionNotification(msgWindow.Handle, 0); } catch { }
+            LockKey.Init(msgWindow.Handle, delegate { Toggle(Flyout.Origin.Hotkey); });
 
             Scheduler.Changed += delegate { Tray.Update(); if (Flyout.Visible) { if (!Scheduler.Active && Flyout.Mode == Flyout.View.Running) { Flyout.Mode = Flyout.View.Choose; Flyout.ResetChoice(); } Flyout.Render(); } };
             Scheduler.Tick += delegate { Tray.Tick(); if (Flyout.Visible && Flyout.Mode == Flyout.View.Running) Flyout.Render(); };
@@ -162,8 +164,13 @@ namespace Dusk
         public void RestoreHotkey() { if (msgWindow != null) RegisterHotkey(false); }
 
         // Sneltoets of klik op het icoon: tonen, of weer verbergen als hij al vooraan staat
+        DateTime lastToggle = DateTime.MinValue;
+
         public void Toggle(Flyout.Origin origin)
         {
+            // Eén druk kan twee seintjes geven (bijvoorbeeld Logi Options+ en Windows + L): de tweede negeren
+            if ((DateTime.UtcNow - lastToggle).TotalMilliseconds < 350) return;
+            lastToggle = DateTime.UtcNow;
             if (Flyout.Visible && Form.ActiveForm == Flyout) Flyout.HideFlyout();
             // net verborgen omdat je op het icoon klikte: dan niet meteen weer openen
             else if ((DateTime.UtcNow - Flyout.LastAutoHide).TotalMilliseconds < 400) return;
@@ -269,6 +276,8 @@ namespace Dusk
             Tray.Dispose();
             if (settings != null && !settings.IsDisposed) settings.Close();
             W.UnregisterHotKey(msgWindow.Handle, Hotkeys.Id);
+            LockKey.Disable();   // Windows + L weer van Windows
+            try { W.WTSUnRegisterSessionNotification(msgWindow.Handle); } catch { }
             msgWindow.DestroyHandle();
             Flyout.Close();
             ExitThread();
@@ -290,6 +299,8 @@ namespace Dusk
             protected override void WndProc(ref Message m)
             {
                 if (m.Msg == W.WM_HOTKEY && m.WParam.ToInt32() == Hotkeys.Id) { app.Toggle(Flyout.Origin.Hotkey); return; }
+                if (m.Msg == W.WM_HOTKEY && m.WParam.ToInt32() == LockKey.HotkeyId) { LockKey.Pressed(); return; }
+                if (m.Msg == W.WM_WTSSESSION_CHANGE && m.WParam.ToInt32() == W.WTS_SESSION_LOCK) { LockKey.Restore(); }
                 if (m.Msg == ShowMessageId && ShowMessageId != 0)
                 {
                     // Dusk nog een keer gestart (startmenu, Logi Options+, snelkoppeling):

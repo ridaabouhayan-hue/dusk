@@ -111,7 +111,18 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   dataDir: String;
+  owned: Cardinal;
 begin
+  // Had Dusk Windows + L overgenomen? Dan krijgt Windows die toets terug.
+  if CurUninstallStep = usUninstall then
+  begin
+    if RegQueryDWordValue(HKCU, 'Software\Dusk', 'LockKeyOwned', owned) and (owned = 1) then
+    begin
+      RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Policies\System', 'DisableLockWorkstation');
+      RegDeleteValue(HKCU, 'Software\Dusk', 'LockKeyOwned');
+    end;
+    RegDeleteKeyIfEmpty(HKCU, 'Software\Dusk');
+  end;
   if CurUninstallStep = usPostUninstall then
   begin
     dataDir := ExpandConstant('{userappdata}\Dusk');

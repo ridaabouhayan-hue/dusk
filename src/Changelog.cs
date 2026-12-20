@@ -12,6 +12,10 @@ namespace Dusk
         static string[] L(string nl, string en) { return new string[] { nl, en }; }
 
         public static readonly Version[] All = {
+            V("1.6.0", "20 december 2026",
+                L("Nieuw: Vergrendeltoets (Windows + L) opent Dusk, elke keer (Sneltoets en timer)", "New: Lock key (Windows + L) opens Dusk, every time (Shortcut and timer)"),
+                L("Vergrendelen gaat dan via Vergrendelen in Dusk; bij uitzetten of stoppen krijgt Windows de toets terug", "Locking then goes through Lock in Dusk; turning it off or quitting gives the key back to Windows"),
+                L("Eén druk die twee seintjes geeft, opent Dusk niet meer en sluit het meteen weer", "One press that sends two signals no longer opens and immediately closes Dusk")),
             V("1.5.2", "23 november 2026",
                 L("Afsluiten en opnieuw opstarten blijven niet meer hangen als er nog iemand anders is aangemeld", "Shut down and restart no longer hang when someone else is still signed in"),
                 L("Dusk laat vooraf zien wie er nog is aangemeld en dan wordt afgemeld", "Dusk shows beforehand who is still signed in and will be signed out")),

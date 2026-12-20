@@ -180,7 +180,7 @@ namespace Dusk
                         if (!W.SetSuspendState(true, false, false)) return Fail("SetSuspendState(sluimer)", "err.hibernate");
                         return null;
                     case PowerAction.Lock:
-                        if (!W.LockWorkStation()) return Fail("LockWorkStation", "err.generic");
+                        if (!LockKey.Lock()) return Fail("LockWorkStation", "err.generic");
                         return null;
                     case PowerAction.SwitchUser:
                         // Zoals "Gebruiker wisselen" in het startmenu: naar het aanmeldscherm, jouw programma's blijven open

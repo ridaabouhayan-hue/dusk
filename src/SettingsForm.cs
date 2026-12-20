@@ -244,6 +244,7 @@ namespace Dusk
         // ---------------------------------------------------------------- pagina Menu: welke knoppen, in welke volgorde
         const float RowH = 48, RowStep = 54, ExtraH = 58;
         int expanded = -1;           // welke regel is uitgeklapt (uitleg zichtbaar)
+        string lockKeyNote;          // korte melding onder "Vergrendeltoets opent Dusk"
         public int Expanded { set { expanded = value; } }   // voor de zelftest
         int dragIndex = -1;          // welke regel je aan het slepen bent
         float dragOffset;            // waar je de regel vastpakte (binnen de regel)
@@ -470,6 +471,25 @@ namespace Dusk
             for (int i = 0; i < delays.Length; i++) delays[i] = DelayLabel(Settings.DelayChoices[i]);
             a = Card(g, p, x, y, w, Lang.T("set.delay"), null);
             Choice(g, p, a, DelayLabel(st.DelaySeconds), "delay", delays, delegate(int i) { st.DelaySeconds = Settings.DelayChoices[i]; });
+            y += CardStep;
+            a = Card(g, p, x, y, w, Lang.T("set.lockkey"), lockKeyNote);
+            Toggle(g, p, a, st.LockKey, "lockkey", delegate
+            {
+                lockKeyNote = null;
+                if (!st.LockKey)
+                {
+                    if (Dusk.LockKey.Enable())
+                    {
+                        st.LockKey = true;
+                        st.Hidden.Remove(PowerAction.Lock);   // anders kun je nergens meer vergrendelen
+                        lockKeyNote = Lang.T("set.lockkey.on");
+                        Usage.Count("vergrendeltoets.aan");
+                    }
+                    else lockKeyNote = Lang.T(Dusk.LockKey.LastError ?? "set.lockkey.fail");
+                }
+                else { Dusk.LockKey.Disable(); st.LockKey = false; Usage.Count("vergrendeltoets.uit"); }
+                app.SettingsChanged();
+            });
             y += CardStep;
             a = Card(g, p, x, y, w, Lang.T("set.direct"), null);
             Toggle(g, p, a, st.DirectRun, "direct", delegate { st.DirectRun = !st.DirectRun; app.SettingsChanged(); });
