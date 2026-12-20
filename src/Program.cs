@@ -156,6 +156,43 @@ namespace Dusk
             // taakbalkicoontjes
             Shot(dir, "30-icoontjes", true, "solid", "lila", delegate { return Icons(); });
 
+            // Toonplaatjes: de vensters los (doorzichtig, met schaduw) op dubbele grootte, om aan anderen te laten zien
+            string toon = Path.Combine(dir, "toon");
+            Directory.CreateDirectory(toon);
+            Power.ShowAll = true;
+            Wallpaper.Override = DuskWallpaper();
+            Settings.Current = new Settings();
+            Settings.Current.Language = "nl";
+            Rectangle at2 = new Rectangle(1300, 380, 352, 420);
+            Shot(toon, "1-kiezen-donker", true, "mica", "lila", delegate { fl.TestSet(Flyout.View.Choose, 3, TimeChoice.Now, null, false); return fl.Draw(2f, at2); });
+            Shot(toon, "2-timer-kiezen-licht", false, "mica", "lila", delegate { fl.TestSet(Flyout.View.Choose, 3, TimeChoice.After(60), null, false); return fl.Draw(2f, at2); });
+            Shot(toon, "3-tijd-kiezen", true, "mica", "lila", delegate { fl.TestSet(Flyout.View.Picker, 3, TimeChoice.Now, null, false); return fl.Draw(2f, at2); });
+            Shot(toon, "4-aftellen", true, "mica", "lila", delegate { fl.TestSet(Flyout.View.Undo, 3, TimeChoice.Now, null, false); return fl.Draw(2f, at2); });
+            Shot(toon, "5-timer-loopt-licht", false, "mica", "lila", delegate
+            {
+                app.Scheduler.Start(PowerAction.Sleep, DateTime.Now.AddMinutes(42).AddSeconds(30));
+                fl.TestSet(Flyout.View.Running, 0, TimeChoice.Now, null, false);
+                Bitmap b = fl.Draw(2f, at2);
+                app.Scheduler.Cancel();
+                return b;
+            });
+            Shot(toon, "6-schemer-perzik", true, "dusk", "perzik", delegate { Settings.Current.Hidden.Remove(PowerAction.Lock); fl.TestSet(Flyout.View.Choose, 0, TimeChoice.At(23, 30), null, false); Bitmap b = fl.Draw(2f, at2); Settings.Current.Hidden.Add(PowerAction.Lock); return b; });
+            Settings.Current.Zoom = 200;
+            Shot(toon, "7-instellingen-menu", true, "mica", "lila", delegate { Settings.Current.Hidden.Remove(PowerAction.Lock); Bitmap b = SettingsShot(app, SettingsForm.MenuPage, 0); Settings.Current.Hidden.Add(PowerAction.Lock); return b; });
+            Shot(toon, "8-instellingen-uiterlijk-licht", false, "mica", "lila", delegate { return SettingsShot(app, 2); });
+            Settings.Current.Zoom = 100;
+            Shot(toon, "0-logo", true, "solid", "lila", delegate
+            {
+                Bitmap b = new Bitmap(512, 512, PixelFormat.Format32bppArgb);
+                using (Graphics g = Graphics.FromImage(b))
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    Ui.Logo(g, new RectangleF(0, 0, 512, 512), Color.FromArgb(224, 231, 255), 4.5f * 512 / 48f, 1f, Color.Empty);
+                }
+                return b;
+            });
+            Power.ShowAll = false;
+
             Console.WriteLine(errors == 0 ? "Zelftest geslaagd" : "Zelftest: " + errors + " fout(en)");
             return errors == 0 ? 0 : 1;
         }
@@ -244,6 +281,21 @@ namespace Dusk
                 Blob(g, new PointF(1380, 670), 820, Color.FromArgb(59, 91, 219));
                 Blob(g, new PointF(540, 410), 700, Color.FromArgb(112, 72, 232));
                 Blob(g, new PointF(1700, 300), 500, Color.FromArgb(14, 165, 233));
+            }
+            return b;
+        }
+
+        // Een schemerlucht als bureaublad voor de toonplaatjes (paars, roze en een beetje oranje)
+        static Bitmap DuskWallpaper()
+        {
+            Bitmap b = new Bitmap(1920, 1080, PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(b))
+            {
+                g.Clear(Color.FromArgb(18, 12, 38));
+                Blob(g, new PointF(1500, 900), 900, Color.FromArgb(124, 58, 237));
+                Blob(g, new PointF(1750, 450), 600, Color.FromArgb(219, 39, 119));
+                Blob(g, new PointF(1250, 1050), 500, Color.FromArgb(249, 115, 22));
+                Blob(g, new PointF(500, 300), 700, Color.FromArgb(49, 46, 129));
             }
             return b;
         }

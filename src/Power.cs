@@ -158,8 +158,11 @@ namespace Dusk
             return f;
         }
 
+        public static bool ShowAll;   // alleen voor de toonplaatjes: alles beschikbaar laten zien
+
         public static bool Available(PowerAction a)
         {
+            if (ShowAll) return true;
             if (a == PowerAction.Sleep) return Caps.CanSleep;
             if (a == PowerAction.Hibernate) return Caps.CanHibernate;
             return true;
