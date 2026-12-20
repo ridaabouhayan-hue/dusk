@@ -88,7 +88,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Dusk-schermen
-          path: out/schermen/*.png
+          path: |
+            out/schermen/*.png
+            out/schermen/toon/*.png
           if-no-files-found: warn
 
   # De schermafbeeldingen op een aparte tak zetten, zodat ze zonder inloggen te bekijken zijn
