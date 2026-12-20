@@ -276,7 +276,7 @@ namespace Dusk
             Tray.Dispose();
             if (settings != null && !settings.IsDisposed) settings.Close();
             W.UnregisterHotKey(msgWindow.Handle, Hotkeys.Id);
-            LockKey.Disable();   // Windows + L weer van Windows
+            LockKey.StopListening();   // de Windows-instelling blijft; uitzetten doe je in Instellingen
             try { W.WTSUnRegisterSessionNotification(msgWindow.Handle); } catch { }
             msgWindow.DestroyHandle();
             Flyout.Close();

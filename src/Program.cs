@@ -11,20 +11,21 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyProduct("Dusk")]
 [assembly: System.Reflection.AssemblyCompany("Rida Abouhayan")]
 [assembly: System.Reflection.AssemblyDescription("Afsluiten, slaapstand en sluimerstand met je toetsenbord")]
-[assembly: System.Reflection.AssemblyVersion("1.6.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.6.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.6.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.6.1.0")]
 
 namespace Dusk
 {
     static class Program
     {
-        public const string Version = "1.6.0";
+        public const string Version = "1.6.1";
         public const string RepoUrl = "https://github.com/ridaabouhayan-hue/dusk";
         public static bool SelfTest;
 
         [STAThread]
         static int Main(string[] args)
         {
+            if (Array.IndexOf(args, LockKey.HelperArg) >= 0) return LockKey.RunHelper(args);   // hulp met toestemming van Windows
             SelfTest = Array.IndexOf(args, "--zelftest") >= 0;
             if (SelfTest) return SelfTestRun(args);
 

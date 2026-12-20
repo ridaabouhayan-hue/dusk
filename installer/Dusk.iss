@@ -112,14 +112,21 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   dataDir: String;
   owned: Cardinal;
+  sid: String;
+  rc: Integer;
 begin
   // Had Dusk Windows + L overgenomen? Dan krijgt Windows die toets terug.
   if CurUninstallStep = usUninstall then
   begin
     if RegQueryDWordValue(HKCU, 'Software\Dusk', 'LockKeyOwned', owned) and (owned = 1) then
     begin
-      RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Policies\System', 'DisableLockWorkstation');
+      // Lukt het niet gewoon (Windows 11 beschermt deze plek), dan de hulp van Dusk met toestemming
+      if RegValueExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Policies\System', 'DisableLockWorkstation') and
+         not RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Policies\System', 'DisableLockWorkstation') then
+        if RegQueryStringValue(HKCU, 'Software\Dusk', 'LockKeySid', sid) then
+          ShellExec('runas', ExpandConstant('{app}\Dusk.exe'), '--vergrendeltoets-zet ' + sid + ' 0', '', SW_HIDE, ewWaitUntilTerminated, rc);
       RegDeleteValue(HKCU, 'Software\Dusk', 'LockKeyOwned');
+      RegDeleteValue(HKCU, 'Software\Dusk', 'LockKeySid');
     end;
     RegDeleteKeyIfEmpty(HKCU, 'Software\Dusk');
   end;

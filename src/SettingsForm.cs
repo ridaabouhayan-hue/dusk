@@ -487,7 +487,8 @@ namespace Dusk
                     }
                     else lockKeyNote = Lang.T(Dusk.LockKey.LastError ?? "set.lockkey.fail");
                 }
-                else { Dusk.LockKey.Disable(); st.LockKey = false; Usage.Count("vergrendeltoets.uit"); }
+                else if (Dusk.LockKey.Disable()) { st.LockKey = false; Usage.Count("vergrendeltoets.uit"); }
+                else lockKeyNote = Lang.T(Dusk.LockKey.LastError ?? "set.lockkey.fail");
                 app.SettingsChanged();
             });
             y += CardStep;

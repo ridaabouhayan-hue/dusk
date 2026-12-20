@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Windows.Forms;
 using Microsoft.Win32;
 
 namespace Dusk
@@ -9,18 +10,25 @@ namespace Dusk
     //
     // Windows laat geen programma Windows + L tegenhouden. Daarom zetten we de Windows-instelling
     // DisableLockWorkstation aan (alleen voor deze gebruiker); dan doet Windows + L zelf niets meer
-    // en vangt Dusk de toets op. Vergrendelen via Dusk zet de instelling even uit, vergrendelt en
-    // zet hem weer aan. Bij uitzetten, stoppen of verwijderen zet Dusk alles terug.
+    // en vangt Dusk de toets op.
     //
-    // Met een merkteken (HKCU\Software\Dusk, LockKeyOwned) onthouden we dat Dusk de instelling
-    // heeft gezet. Zo kan Dusk na een vastloper bij de volgende start opruimen, en kan de installer
-    // het bij verwijderen terugzetten. Had je de instelling zelf al aan, dan blijft die van jou.
+    // Op Windows 11 mag een gewoon programma die instelling niet schrijven. Dusk vraagt daarom
+    // bij aanzetten en uitzetten een keer toestemming van Windows (een kleine hulp: Dusk.exe
+    // --vergrendeltoets-zet <SID> 1 of 0, als beheerder). Vergrendelen via Dusk gaat daarna naar
+    // het aanmeldscherm, net als Gebruiker wisselen: dat heeft geen toestemming nodig en je moet
+    // daarna ook weer inloggen.
+    //
+    // Met een merkteken (HKCU\Software\Dusk, LockKeyOwned en LockKeySid) onthouden we dat Dusk
+    // de instelling heeft gezet, zodat uitzetten en de installer bij verwijderen alles terugzetten.
+    // Had je de instelling zelf al aan, dan blijft die van jou.
     public static class LockKey
     {
         const string PolicyKey = @"Software\Microsoft\Windows\CurrentVersion\Policies\System";
         const string PolicyValue = "DisableLockWorkstation";
         const string MarkKey = @"Software\Dusk";
         const string MarkValue = "LockKeyOwned";
+        const string SidValue = "LockKeySid";
+        public const string HelperArg = "--vergrendeltoets-zet";
         public const int HotkeyId = 0xD052;
 
         public static bool Active { get; private set; }
@@ -38,11 +46,15 @@ namespace Dusk
         {
             window = msgWindow;
             pressed = onPressed;
-            if (Settings.Current.LockKey) Enable();
-            else if (Owned()) Release();
+            if (Settings.Current.LockKey)
+            {
+                // Bij het starten nooit om toestemming vragen: staat de Windows-instelling er niet meer, dan blijft het uit
+                if (IsDisabledByPolicy()) Listen();
+                else { Settings.Current.LockKey = false; Settings.Current.Save(); Log.Info("Vergrendeltoets: Windows-instelling weg, keuze uitgezet"); }
+            }
         }
 
-        // Zet aan. Geeft false als het op deze pc niet lukt (LastError zegt waarom).
+        // Zet aan. Geeft false als het niet lukt (LastError zegt waarom).
         public static bool Enable()
         {
             LastError = null;
@@ -50,15 +62,11 @@ namespace Dusk
             if (Program.SelfTest) { Active = true; return true; }
             try
             {
-                if (!Owned())
+                if (!IsDisabledByPolicy())
                 {
-                    object had = Read();
-                    bool alreadyOn = had is int && (int)had == 1;
-                    // Stond het al aan door jou of je beheerder: niet als van ons markeren
-                    if (!alreadyOn) { Write(1); Mark(true); }
+                    if (!SetPolicy(true)) return false;
+                    Mark(true);
                 }
-                else Write(1);
-                if (!(Read() is int) || (int)Read() != 1) { LastError = "set.lockkey.fail"; Release(); return false; }
             }
             catch (Exception e)
             {
@@ -66,65 +74,149 @@ namespace Dusk
                 LastError = "set.lockkey.fail";
                 return false;
             }
+            Listen();
+            return true;
+        }
+
+        static void Listen()
+        {
             // Liefst een gewone sneltoets (werkt ook boven programma's die als beheerder draaien);
             // lukt dat niet, dan luisteren we met een toetsenbord-haak
             viaHotkey = W.RegisterHotKey(window, HotkeyId, W.MOD_WIN | W.MOD_NOREPEAT, (int)'L');
             if (!viaHotkey) InstallHook();
             Active = true;
             Log.Info("Vergrendeltoets opent Dusk aan (" + (viaHotkey ? "sneltoets" : "haak") + ")");
-            return true;
         }
 
-        // Zet uit en geeft Windows + L terug aan Windows
-        public static void Disable()
+        // Stoppen met luisteren (bij afsluiten van Dusk). De Windows-instelling blijft staan.
+        public static void StopListening()
         {
-            if (!Active && !Owned()) return;
-            if (viaHotkey) W.UnregisterHotKey(window, HotkeyId);
+            if (viaHotkey && window != IntPtr.Zero) W.UnregisterHotKey(window, HotkeyId);
             viaHotkey = false;
             RemoveHook();
             Active = false;
-            if (!Program.SelfTest) Release();
-            Log.Info("Vergrendeltoets opent Dusk uit");
         }
 
-        static void Release()
+        // Zet uit en geeft Windows + L terug aan Windows. False als je de toestemming weigerde.
+        public static bool Disable()
+        {
+            LastError = null;
+            if (Program.SelfTest) { StopListening(); return true; }
+            if (Owned())
+            {
+                try { if (!SetPolicy(false)) return false; }
+                catch (Exception e) { Log.Error("Vergrendeltoets terugzetten", e); LastError = "set.lockkey.fail"; return false; }
+                Mark(false);
+            }
+            StopListening();
+            Log.Info("Vergrendeltoets opent Dusk uit");
+            return true;
+        }
+
+        // Schrijft de Windows-instelling: eerst gewoon proberen, anders met toestemming van Windows
+        static bool SetPolicy(bool on)
         {
             try
             {
-                if (Owned())
+                using (RegistryKey k = Registry.CurrentUser.CreateSubKey(PolicyKey))
                 {
-                    using (RegistryKey k = Registry.CurrentUser.OpenSubKey(PolicyKey, true))
-                        if (k != null) k.DeleteValue(PolicyValue, false);
-                    Mark(false);
+                    if (on) k.SetValue(PolicyValue, 1, RegistryValueKind.DWord);
+                    else k.DeleteValue(PolicyValue, false);
+                }
+                return true;
+            }
+            catch (UnauthorizedAccessException) { }
+            catch (System.Security.SecurityException) { }
+            string sid = System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo(Application.ExecutablePath, HelperArg + " " + sid + " " + (on ? "1" : "0"));
+                psi.Verb = "runas";
+                psi.UseShellExecute = true;
+                psi.WindowStyle = ProcessWindowStyle.Hidden;
+                using (Process p = Process.Start(psi))
+                {
+                    // Wachten op het antwoord, maar Dusk blijft ondertussen tekenen
+                    DateTime until = DateTime.UtcNow.AddMinutes(3);
+                    while (!p.HasExited && DateTime.UtcNow < until) { Application.DoEvents(); System.Threading.Thread.Sleep(30); }
+                    if (!p.HasExited || p.ExitCode != 0) { LastError = "set.lockkey.fail"; Log.Info("Hulp gaf " + (p.HasExited ? p.ExitCode.ToString() : "geen antwoord")); return false; }
                 }
             }
-            catch (Exception e) { Log.Error("Vergrendeltoets terugzetten", e); }
+            catch (System.ComponentModel.Win32Exception e)
+            {
+                // 1223: je klikte Nee bij de vraag van Windows
+                LastError = e.NativeErrorCode == 1223 ? "set.lockkey.cancel" : "set.lockkey.fail";
+                if (e.NativeErrorCode != 1223) Log.Error("Toestemming vragen", e);
+                return false;
+            }
+            if (IsDisabledByPolicy() != on) { LastError = "set.lockkey.fail"; return false; }
+            return true;
         }
 
-        // Vergrendelen terwijl Dusk Windows + L heeft: instelling even uit, vergrendelen, weer aan
+        // De hulp die als beheerder draait: alleen deze ene waarde zetten of weghalen, voor die ene gebruiker
+        public static int RunHelper(string[] args)
+        {
+            try
+            {
+                int i = Array.IndexOf(args, HelperArg);
+                if (i < 0 || i + 2 >= args.Length) return 2;
+                string sid = args[i + 1], v = args[i + 2];
+                if (!System.Text.RegularExpressions.Regex.IsMatch(sid, @"^S-1-5-21-[0-9-]+$")) return 3;
+                using (RegistryKey k = Registry.Users.CreateSubKey(sid + "\\" + PolicyKey))
+                {
+                    if (v == "1") k.SetValue(PolicyValue, 1, RegistryValueKind.DWord);
+                    else k.DeleteValue(PolicyValue, false);
+                }
+                return 0;
+            }
+            catch (Exception e) { Log.Error("Hulp vergrendeltoets", e); return 1; }
+        }
+
+        // Vergrendelen terwijl Dusk Windows + L heeft
         public static bool Lock()
         {
-            if (!Active || Program.SelfTest) return W.LockWorkStation();
-            try { Write(0); } catch (Exception e) { Log.Error("Vergrendelen voorbereiden", e); }
-            bool ok = W.LockWorkStation();
-            // Weer aanzetten zodra de pc op slot is (of uiterlijk na 4 seconden)
-            if (restoreTimer == null)
+            if (!Active || Program.SelfTest || !IsDisabledByPolicy()) return W.LockWorkStation();
+            // Kan Dusk de instelling zelf even uitzetten (andere pc's), dan echt vergrendelen
+            try
             {
-                restoreTimer = new System.Windows.Forms.Timer();
-                restoreTimer.Interval = 4000;
-                restoreTimer.Tick += delegate { Restore(); };
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(PolicyKey, true))
+                {
+                    if (k != null)
+                    {
+                        k.SetValue(PolicyValue, 0, RegistryValueKind.DWord);
+                        bool ok = W.LockWorkStation();
+                        if (restoreTimer == null)
+                        {
+                            restoreTimer = new System.Windows.Forms.Timer();
+                            restoreTimer.Interval = 4000;
+                            restoreTimer.Tick += delegate { Restore(); };
+                        }
+                        restoreTimer.Stop();
+                        restoreTimer.Start();
+                        return ok;
+                    }
+                }
             }
-            restoreTimer.Stop();
-            restoreTimer.Start();
-            return ok;
+            catch (UnauthorizedAccessException) { }
+            catch (System.Security.SecurityException) { }
+            catch (Exception e) { Log.Error("Vergrendelen voorbereiden", e); }
+            // Anders: naar het aanmeldscherm, net als Gebruiker wisselen. Je programma's blijven open
+            // en je moet weer inloggen, dus de pc is net zo goed op slot.
+            return W.WTSDisconnectSession(IntPtr.Zero, -1, false);
         }
 
-        // Windows meldt dat de pc op slot ging
+        // Windows meldt dat de pc op slot ging (alleen nodig als Dusk de instelling zelf even uitzette)
         public static void Restore()
         {
             if (restoreTimer != null) restoreTimer.Stop();
             if (!Active) return;
-            try { Write(1); } catch (Exception e) { Log.Error("Vergrendeltoets herstellen", e); }
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(PolicyKey, true))
+                    if (k != null && k.GetValue(PolicyValue) is int && (int)k.GetValue(PolicyValue) == 0)
+                        k.SetValue(PolicyValue, 1, RegistryValueKind.DWord);
+            }
+            catch { }
         }
 
         // ---------------------------------------------------------------- toetsenbord-haak (reserve)
@@ -163,16 +255,17 @@ namespace Dusk
         }
 
         // ---------------------------------------------------------------- register
-        static object Read()
+        public static bool IsDisabledByPolicy()
         {
-            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(PolicyKey))
-                return k != null ? k.GetValue(PolicyValue) : null;
-        }
-
-        static void Write(int v)
-        {
-            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(PolicyKey))
-                k.SetValue(PolicyValue, v, RegistryValueKind.DWord);
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(PolicyKey))
+                {
+                    object v = k != null ? k.GetValue(PolicyValue) : null;
+                    return v is int && (int)v == 1;
+                }
+            }
+            catch { return false; }
         }
 
         static bool Owned()
@@ -192,8 +285,12 @@ namespace Dusk
         {
             using (RegistryKey k = Registry.CurrentUser.CreateSubKey(MarkKey))
             {
-                if (on) k.SetValue(MarkValue, 1, RegistryValueKind.DWord);
-                else k.DeleteValue(MarkValue, false);
+                if (on)
+                {
+                    k.SetValue(MarkValue, 1, RegistryValueKind.DWord);
+                    k.SetValue(SidValue, System.Security.Principal.WindowsIdentity.GetCurrent().User.Value);
+                }
+                else { k.DeleteValue(MarkValue, false); k.DeleteValue(SidValue, false); }
             }
         }
     }
