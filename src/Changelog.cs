@@ -12,6 +12,9 @@ namespace Dusk
         static string[] L(string nl, string en) { return new string[] { nl, en }; }
 
         public static readonly Version[] All = {
+            V("1.6.4", "20 december 2026",
+                L("Vergrendeltoets: er verschijnt geen letter l meer in je programma, en het startmenu blijft dicht", "Lock key: no more letter l in your app, and the Start menu stays closed"),
+                L("De meting van speciale toetsen in het logboek is weer weg", "The special-key measurement in the log has been removed")),
             V("1.6.3", "20 december 2026",
                 L("Logboek zegt nu waarom Dusk stopt, zodat we kunnen zien wat er met de vergrendelknop gebeurt", "The log now says why Dusk stops, so we can see what happens with the lock button")),
             V("1.6.2", "20 december 2026",

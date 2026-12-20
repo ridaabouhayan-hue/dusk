@@ -303,7 +303,6 @@ namespace Dusk
             {
                 if (m.Msg == W.WM_HOTKEY && m.WParam.ToInt32() == Hotkeys.Id) { app.Toggle(Flyout.Origin.Hotkey); return; }
                 if (m.Msg == W.WM_HOTKEY && m.WParam.ToInt32() == LockKey.HotkeyId) { LockKey.Pressed(); return; }
-                if (m.Msg == W.WM_APP + 77) { LockKey.LogKey(m.WParam.ToInt64()); return; }
                 if (m.Msg == W.WM_WTSSESSION_CHANGE && m.WParam.ToInt32() == W.WTS_SESSION_LOCK) { LockKey.Restore(); }
                 if (m.Msg == ShowMessageId && ShowMessageId != 0)
                 {

@@ -239,14 +239,8 @@ namespace Dusk
         }
 
         static bool winDown;          // zelf bijhouden of de Windows-toets is ingedrukt
-        static int seen;              // hoeveel speciale toetsen we al in het logboek zetten (maximaal 40 per keer starten)
-
-        // Alleen speciale toetsen komen in het logboek: Windows-toetsen, L samen met Windows,
-        // en toetsen zonder letter of cijfer (media, starten, F13 en hoger). Nooit wat je typt.
-        public static bool Special(int vk)
-        {
-            return vk == 0x5B || vk == 0x5C || (vk >= 0x7C && vk <= 0x87) || (vk >= 0xA6 && vk <= 0xB7) || vk == 0x5F || vk >= 0xE0;
-        }
+        static bool eatingL;          // de L van Windows + L houden we weg, ook bij het loslaten
+        const int MaskKey = 0xE8;     // een toets die niets doet: zo opent het startmenu niet als je Windows loslaat
 
         static IntPtr HookCallback(int code, IntPtr wParam, IntPtr lParam)
         {
@@ -256,26 +250,24 @@ namespace Dusk
                 int msg = wParam.ToInt32();
                 bool down = msg == W.WM_KEYDOWN || msg == W.WM_SYSKEYDOWN;
                 int vk = Marshal.ReadInt32(lParam);
-                int flags = Marshal.ReadInt32(lParam, 8);
                 if (vk == 0x5B || vk == 0x5C) winDown = down;
-                bool win = winDown || (W.GetAsyncKeyState(0x5B) & 0x8000) != 0 || (W.GetAsyncKeyState(0x5C) & 0x8000) != 0;
-                if (seen < 40 && (Special(vk) || (vk == 'L' && win)))
+                if (vk == 'L')
                 {
-                    seen++;
-                    W.PostMessage(window, W.WM_APP + 77, new IntPtr(vk | (down ? 0x10000 : 0) | ((flags & 0x10) != 0 ? 0x20000 : 0)), IntPtr.Zero);
+                    bool win = winDown || (W.GetAsyncKeyState(0x5B) & 0x8000) != 0 || (W.GetAsyncKeyState(0x5C) & 0x8000) != 0;
+                    if (down && win)
+                    {
+                        if (!eatingL) W.PostMessage(window, W.WM_HOTKEY, new IntPtr(HotkeyId), IntPtr.Zero);   // afhandelen in het venster
+                        eatingL = true;
+                        // Windows ziet nu een andere toets samen met Windows, dus het startmenu blijft dicht
+                        W.keybd_event((byte)MaskKey, 0, 0, UIntPtr.Zero);
+                        W.keybd_event((byte)MaskKey, 0, 2, UIntPtr.Zero);
+                        return new IntPtr(1);   // de L komt niet in je programma terecht
+                    }
+                    if (!down && eatingL) { eatingL = false; return new IntPtr(1); }
                 }
-                if (down && vk == 'L' && win)
-                    W.PostMessage(window, W.WM_HOTKEY, new IntPtr(HotkeyId), IntPtr.Zero);   // snel terug, afhandelen in het venster
             }
             catch { }   // een fout in de haak mag Dusk nooit laten stoppen
             return W.CallNextHookEx(hook, code, wParam, lParam);
-        }
-
-        // Komt binnen via het venster (niet in de haak zelf schrijven: dat moet snel blijven)
-        public static void LogKey(long w)
-        {
-            int vk = (int)(w & 0xFFFF);
-            Log.Info("Toets gezien: 0x" + vk.ToString("X2") + ((w & 0x10000) != 0 ? " omlaag" : " omhoog") + ((w & 0x20000) != 0 ? " (door een programma gestuurd)" : ""));
         }
 
         public static void Pressed()
