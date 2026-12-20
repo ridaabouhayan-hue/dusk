@@ -12,6 +12,9 @@ namespace Dusk
         static string[] L(string nl, string en) { return new string[] { nl, en }; }
 
         public static readonly Version[] All = {
+            V("1.8.1", "20 december 2026",
+                L("Slepen loopt soepel met de muis mee: het venster wordt niet meer bij elke beweging opnieuw getekend", "Dragging follows the mouse smoothly: the window is no longer redrawn on every move"),
+                L("Sneller tekenen: tekst die al eens getekend is wordt bewaard, dus aanwijzen en aftellen gaan vloeiender", "Faster drawing: text drawn once is kept, so hovering and the countdown are smoother")),
             V("1.8.0", "20 december 2026",
                 L("Het venster schuift zacht in en uit, en wisselt vloeiend tussen kiezen, aftellen en timer", "The window slides in and out smoothly and fades between choosing, countdown and timer"),
                 L("Kruisje: loopt er een timer of heeft Dusk Windows + L, dan eerst een waarschuwing; nog een keer klikken stopt Dusk", "Close button: with a timer running or Windows + L taken over, a warning first; click again to quit"),

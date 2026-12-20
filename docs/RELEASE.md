@@ -1,4 +1,10 @@
-Dusk 1.8.0
+Dusk 1.8.1
+
+**Soepeler in 1.8.1**
+- Slepen aan de bovenkant loopt nu soepel met je muis mee. Dusk schuift het venster alleen op en tekent het pas opnieuw als je loslaat.
+- Tekst die al eens getekend is, bewaart Dusk. Daardoor gaan aanwijzen met de muis, het aftellen en de bewegingen vloeiender.
+
+**Uit 1.8.0**
 
 **Vloeiender**
 - Het venster schuift zacht in en uit, net als het Windows-menu bij de klok. Bij de taakbalk komt het van onder, in het midden van boven.

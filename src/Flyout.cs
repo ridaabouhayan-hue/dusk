@@ -916,9 +916,13 @@ namespace Dusk
             if (dragging)
             {
                 Point c = Cursor.Position;
-                panelPos = new Point(dragPanelStart.X + c.X - dragStart.X, dragPanelStart.Y + c.Y - dragStart.Y);
+                Point np = new Point(dragPanelStart.X + c.X - dragStart.X, dragPanelStart.Y + c.Y - dragStart.Y);
+                if (np == panelPos) return;
+                // Alleen het venster verschuiven, niet opnieuw tekenen: zo loopt het soepel met de muis mee
+                framePos = new Point(framePos.X + np.X - panelPos.X, framePos.Y + np.Y - panelPos.Y);
+                panelPos = np;
                 anchorBottom = false;
-                Render();
+                W.SetWindowPos(Handle, IntPtr.Zero, framePos.X, framePos.Y, 0, 0, W.SWP_NOSIZE | W.SWP_NOACTIVATE | W.SWP_NOZORDER);
                 return;
             }
             string h = HitTest(e.Location);
@@ -953,6 +957,7 @@ namespace Dusk
             if (dragging)
             {
                 dragging = false;
+                Render();   // achtergrond (Mica) bij de nieuwe plek
                 if (Settings.Current.OpenAt == "last") { Settings.Current.LastX = panelPos.X; Settings.Current.LastY = panelPos.Y; app.SettingsChanged(); }
                 return;
             }

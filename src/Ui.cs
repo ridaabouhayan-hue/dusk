@@ -170,14 +170,41 @@ namespace Dusk
             return h;
         }
 
+        // Tekst die al eens getekend is, bewaren we (zelfde tekst, letter, kleur en maat).
+        // Dan hoeft Windows hem niet bij elke beweging van de muis opnieuw te zetten: veel vloeiender.
+        static readonly Dictionary<string, Bitmap> InkCache = new Dictionary<string, Bitmap>();
+
         static void Draw(Graphics g, string s, Font f, Color c, Rectangle r, TextFormatFlags fl)
         {
             if (string.IsNullOrEmpty(s) || r.Width <= 0 || r.Height <= 0 || c.A == 0) return;
+            string key = s + "\u0001" + f.Name + "|" + f.Size.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|" + f.Bold + "|" + c.ToArgb() + "|" + r.Width + "x" + r.Height + "|" + (int)fl + "|" + Super;
+            Bitmap ink;
+            if (!InkCache.TryGetValue(key, out ink))
+            {
+                if (InkCache.Count > 600)
+                {
+                    foreach (Bitmap b in InkCache.Values) b.Dispose();
+                    InkCache.Clear();
+                }
+                ink = BuildInk(s, f, c, r, fl);
+                InkCache[key] = ink;
+            }
+            InterpolationMode im = g.InterpolationMode;
+            PixelOffsetMode pm = g.PixelOffsetMode;
+            g.InterpolationMode = InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode = PixelOffsetMode.Half;      // pixel op pixel, niets vervaagt
+            g.DrawImage(ink, new Rectangle(r.X, r.Y, ink.Width, ink.Height), 0, 0, ink.Width, ink.Height, GraphicsUnit.Pixel);
+            g.InterpolationMode = im;
+            g.PixelOffsetMode = pm;
+        }
+
+        static Bitmap BuildInk(string s, Font f, Color c, Rectangle r, TextFormatFlags fl)
+        {
             int w = r.Width, h = r.Height;
             int k = OnWindows ? Super : 1;
             int mw = w * k, mh = h * k;
+            Bitmap ink = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
             using (Bitmap mask = new Bitmap(mw, mh, System.Drawing.Imaging.PixelFormat.Format32bppRgb))
-            using (Bitmap ink = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
             {
                 using (Graphics gm = Graphics.FromImage(mask))
                 {
@@ -231,13 +258,7 @@ namespace Dusk
                     }
                 }
                 finally { mask.UnlockBits(md); ink.UnlockBits(id); }
-                InterpolationMode im = g.InterpolationMode;
-                PixelOffsetMode pm = g.PixelOffsetMode;
-                g.InterpolationMode = InterpolationMode.NearestNeighbor;
-                g.PixelOffsetMode = PixelOffsetMode.Half;      // pixel op pixel, niets vervaagt
-                g.DrawImage(ink, new Rectangle(r.X, r.Y, w, h), 0, 0, w, h, GraphicsUnit.Pixel);
-                g.InterpolationMode = im;
-                g.PixelOffsetMode = pm;
+                return ink;
             }
         }
 
