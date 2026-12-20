@@ -286,10 +286,10 @@ namespace Dusk
             {
                 bx -= 32;
                 RectangleF b = R(bx, Pad + 4, 32, 32);
-                Color bg = hover == ids[i] ? (ids[i] == "quit" ? Color.FromArgb(196, 43, 28) : p.Sel) : (ids[i] == "gear" ? p.Fill : Color.Transparent);
+                Color bg = hover == ids[i] ? (ids[i] == "quit" ? Color.FromArgb(196, 43, 28) : p.Sel) : Color.Transparent;
                 Ui.Fill(g, b, S(8), bg);
                 Color ic = hover == "quit" && ids[i] == "quit" ? Color.White : p.T2;
-                float isz = ids[i] == "gear" ? 18 : 14;
+                float isz = ids[i] == "gear" ? 17 : 14;
                 Ui.Icon(g, icons[i], new RectangleF(b.X + (b.Width - S(isz)) / 2, b.Y + (b.Height - S(isz)) / 2, S(isz), S(isz)), ic, ids[i] == "gear" ? 1.6f : 1.8f);
                 Zone(b, ids[i]);
                 bx -= 2;
@@ -334,8 +334,8 @@ namespace Dusk
                     Ui.ActionIcon(g, a, R(x + 13, y + 13, 22, 22), sel ? p.Accent : tc);
                     Ui.Text(g, Lang.ActionName(a), sel ? fb : f, tc, R(x + 47, y, w - 47 - 44, 48), -1);
                     if (!ok) Ui.Text(g, Lang.T("unavailable"), fs, p.T3, R(x + 150, y, w - 150 - 44, 48), 1);
-                    Ui.Key(g, (i + 1).ToString(), R(x + w - 10 - 24, y + 12, 24, 24), s,
-                        Color.FromArgb(sel ? (p.Dark ? 80 : 90) : (p.Dark ? 40 : 46), p.T1), sel ? p.T1 : p.T3);
+                    Ui.KeySoft(g, (i + 1).ToString(), R(x + w - 10 - 24, y + 12, 24, 24), s,
+                        Color.FromArgb(sel ? (p.Dark ? 34 : 30) : (p.Dark ? 14 : 12), p.T1), sel ? p.T1 : p.T3);
                     Zone(row, id);
                     y += 50;
                 }
@@ -358,7 +358,7 @@ namespace Dusk
                 using (SolidBrush b = new SolidBrush(p.T3)) g.FillRectangle(b, field.X, field.Bottom - Math.Max(1f, s), field.Width, Math.Max(1f, s));
                 g.Restore(st);
             }
-            using (Font f = Ui.F(14, s, true)) Ui.Text(g, TimeInput.Label(choice), f, p.T1, field, 0);
+            DrawChoiceField(g, p, field, choice);
             Zone(field, "field");
 
             // vaste tijden, en een + om er zelf een toe te voegen
@@ -375,21 +375,56 @@ namespace Dusk
                     bool isAdd = i >= pre.Count;
                     string id = isAdd ? "addpreset" : "chip" + i;
                     bool on = !isAdd && Same(pre[i], choice);
-                    Ui.Fill(g, c, S(6), on ? p.Sel : Hot(id, p.Fill, p.Sel));
-                    Ui.Stroke(g, c, S(6), on ? Color.FromArgb(p.Dark ? 60 : 50, p.T1) : p.Stroke, Math.Max(1f, s));
+                    if (isAdd)
+                    {
+                        if (hover == id) Ui.Fill(g, c, S(6), p.Fill);
+                        Ui.Dashed(g, c, S(6), Color.FromArgb(p.Dark ? 70 : 80, p.T1), Math.Max(1f, s));
+                    }
+                    else
+                    {
+                        Ui.Fill(g, c, S(6), on ? p.Sel : Hot(id, p.Fill, p.Sel));
+                        Ui.Stroke(g, c, S(6), on ? Color.FromArgb(p.Dark ? 60 : 50, p.T1) : p.Stroke, Math.Max(1f, s));
+                    }
                     if (isAdd) Ui.Icon(g, "plus", new RectangleF(c.X + c.Width / 2 - S(7), c.Y + c.Height / 2 - S(7), S(14), S(14)), p.T2, 2f);
                     else Ui.Text(g, TimeInput.Label(pre[i]), on ? fb : f, on ? p.T1 : p.T2, c, 0);
                     Zone(c, id);
                 }
             }
 
+            // Geen uitlegregel meer: alleen iets als er echt iets te melden is (fout of andere gebruiker)
             if (message != null) DrawInfo(g, p, message, messageIsError);
             else
             {
                 string warn = OthersWarning(SelectedAction);
-                DrawInfo(g, p, warn ?? Lang.Info(SelectedAction, choice, Settings.Current.DelaySeconds, DateTime.Now), warn != null);
+                if (warn != null) DrawInfo(g, p, warn, true);
             }
             DrawGo(g, p, R(Pad, BtnY, PanelW - 2 * Pad, 40), choice.IsNow ? Lang.ActionName(SelectedAction) : Lang.T("btn.start"), "go", true);
+        }
+
+        // Laat zien in plaats van uitleggen: "30 min · 17:48" of "om 23:30 · 6 uur 12 min"
+        static string Counterpart(TimeChoice t)
+        {
+            if (!t.Valid || t.IsNow) return null;
+            DateTime now = DateTime.Now, target = t.TargetFrom(now);
+            if (t.IsClock) return TimeInput.Duration((int)Math.Round((target - now).TotalMinutes));
+            return target.ToString("HH:mm");
+        }
+
+        void DrawChoiceField(Graphics g, Palette p, RectangleF field, TimeChoice t)
+        {
+            string main = TimeInput.Label(t), extra = Counterpart(t);
+            using (Font f = Ui.F(14, s, true))
+            using (Font fs = Ui.F(12, s, false))
+            {
+                if (extra == null) { Ui.Text(g, main, f, p.T1, field, 0); return; }
+                float gap = S(10), iw = S(13);
+                float w1 = Ui.Width(g, main, f), w2 = Ui.Width(g, extra, fs);
+                float x = field.X + (field.Width - (w1 + gap + iw + S(4) + w2)) / 2;
+                Ui.TextAt(g, main, f, p.T1, x, field);
+                float ix = x + w1 + gap;
+                Ui.Icon(g, t.IsClock ? "timer" : "clock", new RectangleF(ix, field.Y + (field.Height - iw) / 2, iw, iw), p.T3, 1.8f);
+                Ui.TextAt(g, extra, fs, p.T3, ix + iw + S(4), field);
+            }
         }
 
         static bool Same(TimeChoice a, TimeChoice b)
@@ -430,11 +465,27 @@ namespace Dusk
             Zone(r, id);
         }
 
-        void DrawOutlineButton(Graphics g, Palette p, RectangleF r, string label, string id)
+        void DrawOutlineButton(Graphics g, Palette p, RectangleF r, string label, string id) { DrawOutlineButton(g, p, r, label, id, null); }
+
+        // Met een toetsje erin (bijvoorbeeld Esc), zodat je ziet welke toets hetzelfde doet
+        void DrawOutlineButton(Graphics g, Palette p, RectangleF r, string label, string id, string key)
         {
             Ui.Fill(g, r, S(8), press == id ? p.Sel : Hot(id, p.Fill, p.Sel));
             Ui.Stroke(g, r, S(8), p.Stroke, Math.Max(1f, s));
-            using (Font f = Ui.F(13, s, false)) Ui.Text(g, label, f, p.T1, r, 0);
+            using (Font f = Ui.F(13, s, false))
+            using (Font fk = Ui.F(11, s, true))
+            {
+                if (key == null) Ui.Text(g, label, f, p.T1, r, 0);
+                else
+                {
+                    float tw = Ui.Width(g, label, f), kw = Ui.Width(g, key, fk) + S(12), gap = S(10);
+                    float x0 = r.X + (r.Width - (tw + gap + kw)) / 2;
+                    Ui.TextAt(g, label, f, p.T1, x0, r);
+                    RectangleF k = new RectangleF(x0 + tw + gap, r.Y + r.Height / 2 - S(10), kw, S(20));
+                    Ui.Fill(g, k, S(4), Color.FromArgb(p.Dark ? 22 : 16, p.T1));
+                    Ui.TextAt(g, key, fk, p.T2, k.X + S(6), k);
+                }
+            }
             Zone(r, id);
         }
 
@@ -467,13 +518,19 @@ namespace Dusk
         {
             DrawHeader(g, p);
             Scheduler sc = app.Scheduler;
-            float r;
-            PointF c = Center(out r);
-            Ring(g, p, c, S(r), S(6), sc.Fraction);
-            Ui.ActionIcon(g, sc.Action, new RectangleF(c.X - S(11), c.Y - S(58), S(22), S(22)), p.Accent);
-            using (Font f = Ui.F(12, s, false)) Ui.Text(g, Lang.ActionName(sc.Action), f, p.T2, new RectangleF(c.X - S(80), c.Y - S(34), S(160), S(18)), 0);
-            using (Font f = Ui.Big(38, s)) Ui.Text(g, TimeInput.Clock(sc.Remaining), f, p.T1, new RectangleF(c.X - S(80), c.Y - S(18), S(160), S(46)), 0);
-            using (Font f = Ui.F(12, s, false)) Ui.Text(g, Lang.F("running.at", sc.Target.ToString("HH:mm")), f, p.T3, new RectangleF(c.X - S(80), c.Y + S(28), S(160), S(18)), 0);
+            // Zelfde opbouw als het aftellen: wat er gebeurt bovenaan, de tijd in de ring
+            float top = Pad + 52, bottom = InfoY - 8;
+            float cx = PanelW / 2f;
+            RectangleF tile = R(cx - 32, top + 4, 64, 64);
+            Ui.Fill(g, tile, S(18), Color.FromArgb(p.Dark ? 40 : 34, p.Accent));
+            Ui.ActionIcon(g, sc.Action, new RectangleF(tile.X + S(14), tile.Y + S(14), S(36), S(36)), p.Accent);
+            using (Font f = Ui.Big(26, s)) Ui.Text(g, Lang.ActionName(sc.Action), f, p.T1, R(Pad, top + 76, PanelW - 2 * Pad, 36), 0);
+            float ringTop = top + 122;
+            float r = Math.Max(40, Math.Min(70, (bottom - ringTop) / 2 - 4));
+            PointF c = new PointF(S(cx), S(ringTop + (bottom - ringTop) / 2));
+            Ring(g, p, c, S(r), S(5), sc.Fraction);
+            using (Font f = Ui.Big(Math.Min(34, r * 0.5f), s)) Ui.Text(g, TimeInput.Clock(sc.Remaining), f, p.T1, new RectangleF(c.X - S(r), c.Y - S(r * 0.42f), S(2 * r), S(r * 0.7f)), 0);
+            using (Font f = Ui.F(12, s, false)) Ui.Text(g, Lang.F("running.at", sc.Target.ToString("HH:mm")), f, p.T3, new RectangleF(c.X - S(r), c.Y + S(r * 0.3f), S(2 * r), S(18)), 0);
             if (message != null) DrawInfo(g, p, message, messageIsError);
             else if (sc.Warned) DrawInfo(g, p, Lang.T("warn.save"), false);
             float bw = (PanelW - 2 * Pad - 2 * 8) / 3f;
@@ -500,10 +557,10 @@ namespace Dusk
             Ring(g, p, c, S(r), S(5), frac);
             using (Font f = Ui.Big(Math.Min(44, r * 0.8f), s)) Ui.Text(g, Math.Ceiling(left).ToString("0"), f, p.T1, new RectangleF(c.X - S(r), c.Y - S(r), S(2 * r), S(2 * r)), 0);
             string warn = OthersWarning(undoAction);
-            DrawInfo(g, p, warn ?? Lang.T("undo.hint"), warn != null);
+            if (warn != null) DrawInfo(g, p, warn, true);
             float bw = (PanelW - 2 * Pad - 8) / 2f;
-            DrawOutlineButton(g, p, R(Pad, BtnY, bw, 40), Lang.T("btn.cancel"), "undo.cancel");
-            DrawGo(g, p, R(Pad + bw + 8, BtnY, bw, 40), Lang.T("btn.donow"), "undo.now", false);
+            DrawOutlineButton(g, p, R(Pad, BtnY, bw, 40), Lang.T("btn.cancel"), "undo.cancel", "Esc");
+            DrawGo(g, p, R(Pad + bw + 8, BtnY, bw, 40), Lang.T("btn.donow"), "undo.now", true);
         }
 
         // Draaiwieltjes: uren en minuten, "over" of "om". Scrollen, pijltjes of gewoon typen.
@@ -552,10 +609,19 @@ namespace Dusk
             }
             using (Font fc = Ui.Big(32, s)) Ui.Text(g, ":", fc, p.T2, R(cx - gapW / 2, midY - 30, gapW, 56), 0);
             TimeChoice t = TimeInput.FromPicker(pickAt, pickH, pickM);
-            string info = pickForPreset ? Lang.F("picker.preset", TimeInput.Label(t)) : Lang.Info(SelectedAction, t, Settings.Current.DelaySeconds, DateTime.Now);
-            DrawInfo(g, p, info, false);
+            string extra = pickForPreset ? null : Counterpart(t);
+            if (extra != null)
+                using (Font fs = Ui.F(12, s, false))
+                {
+                    float iw = S(13), tw = Ui.Width(g, extra, fs);
+                    float pw = iw + S(6) + tw + S(24);
+                    RectangleF pill = new RectangleF(S(PanelW / 2f) - pw / 2, S(InfoY + 2), pw, S(24));
+                    Ui.Fill(g, pill, S(12), p.Fill);
+                    Ui.Icon(g, t.IsClock ? "timer" : "clock", new RectangleF(pill.X + S(12), pill.Y + (pill.Height - iw) / 2, iw, iw), p.T2, 1.8f);
+                    Ui.TextAt(g, extra, fs, p.T2, pill.X + S(12) + iw + S(6), pill);
+                }
             float bw = (PanelW - 2 * Pad - 8) / 2f;
-            DrawOutlineButton(g, p, R(Pad, BtnY, bw, 40), Lang.T("btn.cancel"), "pcancel");
+            DrawOutlineButton(g, p, R(Pad, BtnY, bw, 40), Lang.T("btn.cancel"), "pcancel", "Esc");
             DrawGo(g, p, R(Pad + bw + 8, BtnY, bw, 40), Lang.T("btn.done"), "pdone", true);
         }
 

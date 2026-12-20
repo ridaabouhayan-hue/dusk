@@ -297,6 +297,26 @@ namespace Dusk
         }
 
         // Toetsje met een cijfer of letter erin
+        // Rustig cijfervlakje zonder rand (voor de cijfers 1, 2, 3 in de lijst)
+        public static void KeySoft(Graphics g, string label, RectangleF r, float s, Color fill, Color text)
+        {
+            Fill(g, r, 6 * s, fill);
+            using (Font f = F(12, s, false)) Text(g, label, f, text, r, 0);
+        }
+
+        // Stippelrand: "hier kun je iets toevoegen"
+        public static void Dashed(Graphics g, RectangleF r, float rad, Color c, float w)
+        {
+            if (c.A == 0) return;
+            RectangleF rr = new RectangleF(r.X + w / 2, r.Y + w / 2, r.Width - w, r.Height - w);
+            using (GraphicsPath p = Round(rr, Math.Max(0, rad - w / 2)))
+            using (Pen pen = new Pen(c, w))
+            {
+                pen.DashPattern = new float[] { 3f, 2.5f };
+                g.DrawPath(pen, p);
+            }
+        }
+
         public static void Key(Graphics g, string label, RectangleF r, float s, Color border, Color text)
         {
             Stroke(g, r, 6 * s, border, Math.Max(1f, s));
@@ -334,6 +354,9 @@ namespace Dusk
             // sluimerstand: een sneeuwvlok (winterslaap: alles bewaard, helemaal geen stroom)
             { "snow", "M12 2v20 M3.3 7l17.4 10 M3.3 17L20.7 7 M9 3.5l3 2.5 3-2.5 M9 20.5l3-2.5 3 2.5 M3.6 10.4l3.6-1.4-.6-3.8 M20.4 13.6l-3.6 1.4.6 3.8 M3.6 13.6l3.6 1.4-.6 3.8 M20.4 10.4l-3.6-1.4.6-3.8" },
             { "minus", "M5 12h14" },
+            // klokje (eindtijd) en zandloper-achtige timer (hoe lang nog), Lucide-stijl
+            { "clock", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7v5l3 2" },
+            { "timer", "M10 2h4 M12 14l3-3 M12 6a8 8 0 1 0 0 16a8 8 0 1 0 0-16" },
             { "plus", "M5 12h14 M12 5v14" },
             { "close", "M6 6l12 12 M18 6L6 18" },
             { "chevron", "M6 9l6 6 6-6" },

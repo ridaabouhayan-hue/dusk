@@ -12,6 +12,11 @@ namespace Dusk
         static string[] L(string nl, string en) { return new string[] { nl, en }; }
 
         public static readonly Version[] All = {
+            V("1.7.0", "20 december 2026",
+                L("Laten zien in plaats van uitleggen: geen uitlegzinnen meer, de eindtijd staat met een klokje in het veld", "Show, don't tell: no more explanation lines, the end time shows with a clock in the field"),
+                L("Tijd kiezen toont in een klein vlakje hoe lang het nog duurt of hoe laat het gebeurt", "Picking a time shows in a small pill how long it takes or when it happens"),
+                L("Aftellen: Esc op Annuleren en Enter op Nu doen", "Countdown: Esc on Cancel and Enter on Do it now"),
+                L("Rustiger: tandwiel zonder vakje, zachte cijfers, stippellijn om de +, timer in dezelfde opbouw als het aftellen", "Calmer: gear without a box, soft numbers, dashed + tile, timer laid out like the countdown")),
             V("1.6.4", "20 december 2026",
                 L("Vergrendeltoets: er verschijnt geen letter l meer in je programma, en het startmenu blijft dicht", "Lock key: no more letter l in your app, and the Start menu stays closed"),
                 L("De meting van speciale toetsen in het logboek is weer weg", "The special-key measurement in the log has been removed")),

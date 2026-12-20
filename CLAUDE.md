@@ -14,7 +14,7 @@ Dusk is een lichte afsluit-app voor Windows 11 (slaapstand, sluimerstand, opnieu
 - Venster is in elke stand even groot (kiezen, timer, aftellen, tijd kiezen).
 - Timer: standaard Nu, + en − in stappen (standaard 15 min), vaste tijden 15 min, 30 min, 1 uur, 2 uur plus eigen vaste tijden via + (max 5). Geen "Wanneer"-label.
 - Tijd kiezen met twee draaiwieltjes (uren, minuten), "Over" of "Om", scrollen, pijltjes of typen.
-- Korte knop ("Afsluiten" of "Start timer") met Enter; erboven een regel die zegt wat er gebeurt.
+- Korte knop ("Afsluiten" of "Start timer") met Enter. Laten zien in plaats van uitleggen: geen uitlegzinnen; de eindtijd (of bij "om" de duur) staat met een klokje in het tijdveld, bij Tijd kiezen in een klein vlakje; knoppen tonen hun toets (Enter, Esc). Alleen tekst bij een fout of een waarschuwing.
 - Aftellen bij Nu (standaard 10 seconden, instelbaar) zodat je nog kunt stoppen; groot icoon en grote naam van de actie. Optie "Cijfer of klik voert meteen uit" (`Settings.DirectRun`, standaard uit).
 - Instellingen > Menu: per knop een pijltje dat korte uitleg uitklapt (`desc.*` in lang.py).
 - Openen: Slim (taakbalk bij klik op het icoon, anders midden), bij de taakbalk, midden, of laatste plek (verslepen aan de bovenkant).
