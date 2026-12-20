@@ -61,7 +61,7 @@ namespace Dusk
         [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vKey);
 
         // toetsenbord-haak en meldingen over vergrendelen (voor "Vergrendeltoets opent Dusk")
-        public const int WH_KEYBOARD_LL = 13, WM_KEYDOWN = 0x0100, WM_SYSKEYDOWN = 0x0104;
+        public const int WH_KEYBOARD_LL = 13, WM_KEYDOWN = 0x0100, WM_SYSKEYDOWN = 0x0104, WM_APP = 0x8000;
         public const int WM_WTSSESSION_CHANGE = 0x02B1, WTS_SESSION_LOCK = 7, WTS_SESSION_UNLOCK = 8;
         public delegate IntPtr LowLevelKeyboardProc(int code, IntPtr wParam, IntPtr lParam);
         [DllImport("user32.dll", SetLastError = true)] public static extern IntPtr SetWindowsHookEx(int idHook, LowLevelKeyboardProc fn, IntPtr mod, uint threadId);

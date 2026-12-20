@@ -12,6 +12,8 @@ namespace Dusk
         static string[] L(string nl, string en) { return new string[] { nl, en }; }
 
         public static readonly Version[] All = {
+            V("1.6.2", "20 december 2026",
+                L("Vergrendeltoets: Dusk let zelf op de Windows-toets en zet in het logboek welke speciale toets er binnenkomt", "Lock key: Dusk tracks the Windows key itself and logs which special key arrives")),
             V("1.6.1", "20 december 2026",
                 L("Vergrendeltoets opent Dusk werkt nu ook op Windows 11: Dusk vraagt een keer toestemming van Windows", "Lock key opens Dusk now also works on Windows 11: Dusk asks Windows for permission once"),
                 L("Vergrendelen via Dusk gaat dan naar het aanmeldscherm, net als Gebruiker wisselen", "Locking via Dusk then goes to the sign-in screen, like Switch user")),

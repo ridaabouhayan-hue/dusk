@@ -83,6 +83,7 @@ namespace Dusk
             // Liefst een gewone sneltoets (werkt ook boven programma's die als beheerder draaien);
             // lukt dat niet, dan luisteren we met een toetsenbord-haak
             viaHotkey = W.RegisterHotKey(window, HotkeyId, W.MOD_WIN | W.MOD_NOREPEAT, (int)'L');
+            if (!viaHotkey) Log.Info("Sneltoets Windows + L niet vrij (" + Marshal.GetLastWin32Error() + "), nu met haak");
             if (!viaHotkey) InstallHook();
             Active = true;
             Log.Info("Vergrendeltoets opent Dusk aan (" + (viaHotkey ? "sneltoets" : "haak") + ")");
@@ -237,19 +238,47 @@ namespace Dusk
             hook = IntPtr.Zero;
         }
 
+        static bool winDown;          // zelf bijhouden of de Windows-toets is ingedrukt
+        static int seen;              // hoeveel speciale toetsen we al in het logboek zetten (maximaal 40 per keer starten)
+
+        // Alleen speciale toetsen komen in het logboek: Windows-toetsen, L samen met Windows,
+        // en toetsen zonder letter of cijfer (media, starten, F13 en hoger). Nooit wat je typt.
+        public static bool Special(int vk)
+        {
+            return vk == 0x5B || vk == 0x5C || (vk >= 0x7C && vk <= 0x87) || (vk >= 0xA6 && vk <= 0xB7) || vk == 0x5F || vk >= 0xE0;
+        }
+
         static IntPtr HookCallback(int code, IntPtr wParam, IntPtr lParam)
         {
-            if (code >= 0 && (wParam.ToInt32() == W.WM_KEYDOWN || wParam.ToInt32() == W.WM_SYSKEYDOWN))
+            if (code >= 0)
             {
+                int msg = wParam.ToInt32();
+                bool down = msg == W.WM_KEYDOWN || msg == W.WM_SYSKEYDOWN;
                 int vk = Marshal.ReadInt32(lParam);
-                if (vk == 'L' && ((W.GetAsyncKeyState(0x5B) & 0x8000) != 0 || (W.GetAsyncKeyState(0x5C) & 0x8000) != 0))
+                int flags = Marshal.ReadInt32(lParam, 8);
+                if (vk == 0x5B || vk == 0x5C) winDown = down;
+                bool win = winDown || (W.GetAsyncKeyState(0x5B) & 0x8000) != 0 || (W.GetAsyncKeyState(0x5C) & 0x8000) != 0;
+                if (seen < 40 && (Special(vk) || (vk == 'L' && win)))
+                {
+                    seen++;
+                    W.PostMessage(window, W.WM_APP + 77, new IntPtr(vk | (down ? 0x10000 : 0) | ((flags & 0x10) != 0 ? 0x20000 : 0)), IntPtr.Zero);
+                }
+                if (down && vk == 'L' && win)
                     W.PostMessage(window, W.WM_HOTKEY, new IntPtr(HotkeyId), IntPtr.Zero);   // snel terug, afhandelen in het venster
             }
             return W.CallNextHookEx(hook, code, wParam, lParam);
         }
 
+        // Komt binnen via het venster (niet in de haak zelf schrijven: dat moet snel blijven)
+        public static void LogKey(long w)
+        {
+            int vk = (int)(w & 0xFFFF);
+            Log.Info("Toets gezien: 0x" + vk.ToString("X2") + ((w & 0x10000) != 0 ? " omlaag" : " omhoog") + ((w & 0x20000) != 0 ? " (door een programma gestuurd)" : ""));
+        }
+
         public static void Pressed()
         {
+            Log.Info("Vergrendeltoets: Dusk openen");
             Usage.Count("vergrendeltoets");
             if (pressed != null) pressed();
         }
